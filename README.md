@@ -274,6 +274,10 @@ Contributions are welcome! Feel free to:
 
 ---
 
+## Demo data
+
+Demo data: the screenshots in this README show sample output that only shows how the tool works. The hosts and addresses in them are examples from private ranges and describe no real site.
+
 ## License
 
 This project is licensed under the **MIT License**, see the [LICENSE](LICENSE) file for details.
