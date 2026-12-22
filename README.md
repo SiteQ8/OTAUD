@@ -1,291 +1,142 @@
+<!-- logo -->
 <p align="center">
-  <img src="docs/screenshots/hero.png" alt="OTAUD Hero" width="100%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="gui/about/logo-dark.svg">
+    <img src="gui/about/logo.svg" height="84" alt="OTAUD">
+  </picture>
 </p>
+<!-- /logo -->
 
-<h1 align="center">OTAUD</h1>
-<h3 align="center">OT / ICS / IoT Security Auditing Toolkit</h3>
+# OTAUD
 
-<p align="center">
-  <a href="#-features"><img src="https://img.shields.io/badge/Modules-8-f0c040?style=for-the-badge" alt="Modules"></a>
-  <a href="#-protocols"><img src="https://img.shields.io/badge/Protocols-12+-e74c3c?style=for-the-badge" alt="Protocols"></a>
-  <a href="#-python-advanced-modules"><img src="https://img.shields.io/badge/Python_Tools-6-2ecc71?style=for-the-badge" alt="Python"></a>
-  <a href="#-compliance-standards"><img src="https://img.shields.io/badge/Standards-4-3498db?style=for-the-badge" alt="Standards"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-1abc9c?style=for-the-badge" alt="License"></a>
-</p>
+OTAUD checks one device of a plant from the network, and writes down what it found and what to do about it. It is a set of Bash modules and Python scripts for controllers, operator screens, SCADA servers and connected devices. It reads, and it never writes to a controller.
 
-<p align="center">
-  <strong>A comprehensive, all-in-one open-source security auditing framework for Industrial Control Systems (ICS), IoT devices, and Operational Technology (OT) environments.</strong>
-</p>
+**[See a sample report](https://siteq8.github.io/OTAUD/gui/)** of a pump station that does not exist.
 
-<p align="center">
-  OTAUD is designed to check for misconfigurations, unsecured practices, default credentials, protocol-level vulnerabilities, and compliance gaps across your entire OT environment. It is a one-of-a-kind toolkit that has everything you need for ICS, IoT, and OT security, built to help you secure your environment.
-</p>
+![The first lines of the sample report, with what was found and what to do](docs/screenshots/report.png)
 
----
+## Before you run it
 
-## Screenshots
+- Use it only on systems that you own or have written permission to test.
+- Tell the control room the hour. Even a gentle check can stop an old controller.
+- Try it on a spare of the same model, or while the plant is stopped.
 
-### Terminal Interface
-<p align="center">
-  <img src="docs/screenshots/terminal.png" alt="OTAUD Terminal" width="85%">
-</p>
-
-### Audit Modules
-<p align="center">
-  <img src="docs/screenshots/modules.png" alt="OTAUD Modules" width="85%">
-</p>
-
-### Protocol Coverage
-<p align="center">
-  <img src="docs/screenshots/protocols.png" alt="OTAUD Protocols" width="85%">
-</p>
-
-### Purdue Model Architecture
-<p align="center">
-  <img src="docs/screenshots/architecture.png" alt="OTAUD Architecture" width="85%">
-</p>
-
-### Usage Examples
-<p align="center">
-  <img src="docs/screenshots/usage.png" alt="OTAUD Usage" width="85%">
-</p>
-
----
-
-## Quick Start
+## Run it
 
 ```bash
-# Clone the repository
 git clone https://github.com/SiteQ8/OTAUD.git
 cd OTAUD
 
-# Make scripts executable
-chmod +x otaud.sh modules/*.sh
-
-# Run a full OT/ICS/IoT audit
-sudo ./otaud.sh -t 192.168.1.0/24 -s full
-
-# Or launch the interactive menu
-sudo ./otaud.sh --interactive
+./otaud.sh -t 203.0.113.45 -n                    # say what would run, and send nothing
+./otaud.sh -t 203.0.113.0/24 -m network_scan     # list the devices of a network
+./otaud.sh -t 203.0.113.45                       # every module, on one device
 ```
 
----
-
-## Features
-
-OTAUD includes **8 specialized audit modules**, **6 Python deep-analysis tools**, and **4 compliance standard checks**, covering every layer of the Purdue Enterprise Reference Architecture.
-
-| Module | Description |
-|--------|-------------|
-| **Network Scanner** | Host discovery, OT port scanning (40+ industrial ports), MAC-based vendor identification, banner grabbing |
-| **Protocol Auditor** | Deep analysis of 12+ industrial protocols (Modbus, DNP3, S7comm, EtherNet/IP, OPC-UA, BACnet, MQTT, CoAP, FINS, HART-IP, IEC 104, MELSEC) |
-| **Configuration Audit** | Default credential testing (18+ vendor pairs), SNMP community checks, web security headers, TLS validation, FTP/Telnet detection |
-| **PLC / HMI Check** | PLC type identification (Siemens, Allen-Bradley, Omron, Mitsubishi, Schneider), CPU protection level, VNC/RDP exposure, program upload checks |
-| **SCADA System Audit** | SCADA platform fingerprinting (Ignition, WinCC, FactoryTalk, etc.), historian exposure, database security, network segmentation validation |
-| **IoT Discovery** | IoT device enumeration (mDNS/UPnP), MQTT anonymous access, default IoT credentials, firmware update channel security |
-| **Firmware Analysis** | Version extraction, CVE matching, debug interface detection, TFTP exposure, bootloader security, unsigned firmware upload |
-| **Compliance Checker** | IEC 62443, NIST SP 800-82, NERC CIP v5/v7, ISO 27001, baseline scoring + framework-specific control checks |
-
----
-
-## Protocols
-
-OTAUD checks for misconfigurations, unauthorized access, and missing authentication across all major ICS/OT communication protocols:
-
-| Protocol | Port | Vendors / Context | Checks Performed |
-|----------|------|-------------------|------------------|
-| **Modbus TCP** | 502 | Schneider, ABB, Moxa | Unit ID enumeration, function code access, register read |
-| **DNP3** | 20000 | Power Grid / Utilities | Secure Authentication status, address enumeration, broadcast response |
-| **S7comm** | 102 | Siemens | CPU state query, COTP connection, PUT/GET access |
-| **EtherNet/IP** | 44818 | Rockwell / Allen-Bradley | CIP service enumeration, device info |
-| **OPC-UA** | 4840 | Cross-vendor | Security policy check, anonymous auth, certificate validation |
-| **BACnet/IP** | 47808 | Building Automation | Device info, BACnet SC status |
-| **MQTT** | 1883/8883 | IoT / Telemetry | Anonymous access, wildcard subscribe, default creds, TLS |
-| **CoAP** | 5683 | Constrained IoT | DTLS enforcement, resource discovery |
-| **FINS** | 9600 | Omron | Direct PLC access without authentication |
-| **HART-IP** | 5094 | Process Instruments | Network exposure check |
-| **IEC 60870-5-104** | 2404 | Power Grid SCADA | Protocol exposure, tunnel requirements |
-| **MELSEC** | 5007 | Mitsubishi | PLC accessibility |
-
----
-
-## Python Advanced Modules
-
-For deeper protocol-level analysis, OTAUD includes dedicated Python modules:
+It needs Bash 4 and Python 3.8. What it can see depends on what is installed beside them: `nmap`, `curl`, `nc`, `openssl`, `snmpwalk` and `dig`. It says which of them are missing. On Debian or Ubuntu:
 
 ```bash
-# Modbus TCP deep audit — enumerate, probe, and report
-python3 python/modbus_audit.py -t 10.0.0.50 --json
-
-# DNP3 Secure Authentication check
-python3 python/dnp3_check.py -t 10.0.0.100
-
-# MQTT broker security audit
-python3 python/mqtt_audit.py -t 172.16.0.20 -p 1883
-
-# OPC-UA server security scan
-python3 python/opcua_scan.py -t 192.168.1.200
-
-# CVE lookup for OT devices (offline + optional NVD API)
-python3 python/cve_lookup.py -q "rockwell" --online
-
-# Generate HTML/JSON audit report
-python3 python/report_gen.py -l reports/otaud_*.log -t 192.168.1.0/24 -o report.html
+sudo apt install nmap curl netcat-openbsd openssl snmp dnsutils
 ```
 
----
+Some questions of `nmap` need root. The report and the log of each run go into `reports/`.
 
-## Compliance Standards
+| Option | What it does |
+| --- | --- |
+| `-t ADDRESS` | One device. A range goes only with `-m network_scan`. |
+| `-s TYPE` | `full`, `quick` (network, protocols and IoT) or `compliance` |
+| `-m NAME` | One module only |
+| `-c NAME` | The questions of `iec62443`, `nist80082`, `nerccip`, `iso27001` or `all` |
+| `-p` | Also try well known passwords. It can lock an account, so it is off unless you ask. |
+| `-o FORMAT` | `html`, `json` or `txt` |
+| `-n` | Say what would run, and send nothing |
+| `-i` | Choose from a menu |
 
-OTAUD validates your OT environment against four major industrial cybersecurity frameworks:
+## What it looks at, and what it sends
 
-| Standard | Coverage |
-|----------|----------|
-| **IEC 62443** | All 7 Foundational Requirements (FR 1-7): Identification & Authentication, Use Control, System Integrity, Data Confidentiality, Restricted Data Flow, Event Response, Resource Availability |
-| **NIST SP 800-82 Rev 3** | Risk management, network architecture, defense-in-depth, ICS firewall rules, recommended hardening controls |
-| **NERC CIP v5/v7** | CIP-002 categorization, CIP-005 electronic security perimeters, CIP-007 system security management, CIP-010 configuration change management |
-| **ISO 27001** | Annex A controls in OT context: asset management, access control, operations security, communications security, business continuity |
+Every port is tried once in a run, one after the other, and a web page is read once.
+
+| Module | Looks at | Sends |
+| --- | --- | --- |
+| `network_scan` | Which devices answer, on which ports, and who made them | A ping, then a connection to each of 47 ports |
+| `protocol_audit` | Modbus, DNP3, S7, EtherNet/IP, OPC UA, MQTT, FINS, HART-IP, BACnet and CoAP | A connection to 9 ports and two UDP questions. Five of the protocols are then asked for their nameplate. |
+| `config_audit` | Web pages, SNMP, Telnet, SSH, FTP, time, DNS and TLS | Page requests, 7 SNMP names, an anonymous FTP sign in and TLS handshakes |
+| `plc_check` | Controllers, operator screens and serial gateways | A connection to 22 ports, and page requests |
+| `scada_audit` | SCADA servers, databases, historians and remote access | A connection to the ports they use, and page requests |
+| `iot_scan` | Cameras, printers, hubs and message brokers | A connection to the ports they use, and page requests |
+| `firmware_check` | Versions that are given away, old ones, and debug ports | Page requests, one SNMP question, two UDP questions and a connection to 8 debug ports |
+| `compliance` | Six measurements, and 38 questions from four standards | One SNMP question. In a full run it takes the rest from the checks before it. |
+
+`compliance` does not decide whether a plant complies with anything. It measures six things on one device, then lists what the standard asks you to look at by hand.
+
+## One protocol, closer
 
 ```bash
-# Run compliance check against a specific standard
-./otaud.sh -t 192.168.1.0/24 -s compliance -c iec62443
-./otaud.sh -t 10.0.0.0/16 -s compliance -c nist80082
-./otaud.sh -t 172.16.0.0/24 -s compliance -c nerccip
-./otaud.sh -t 192.168.2.0/24 -s compliance -c all
+python3 python/modbus_audit.py -t 203.0.113.45      # which units answer, and what they let anyone read
+python3 python/dnp3_check.py -t 203.0.113.45        # which outstation addresses answer a stranger
+python3 python/mqtt_audit.py -t 203.0.113.45        # whether the broker takes anyone
+python3 python/opcua_scan.py -t 203.0.113.45        # whether a server answers, and what to look at in it
+python3 python/cve_lookup.py -q siemens             # a short list of its own, or the NVD with --online
 ```
 
----
+Add `--json` for something another program can read. `cve_lookup.py` contacts the National Vulnerability Database only with `--online`.
 
-## Project Structure
+## What it does not do
 
-```
-OTAUD/
-├── otaud.sh                    # Main entry point & orchestrator
-├── modules/
-│   ├── network_scan.sh         # Network discovery & port scanning
-│   ├── protocol_audit.sh       # Industrial protocol analysis
-│   ├── config_audit.sh         # Configuration & hardening checks
-│   ├── plc_check.sh            # PLC/HMI/RTU security assessment
-│   ├── scada_audit.sh          # SCADA system security audit
-│   ├── iot_scan.sh             # IoT device discovery & audit
-│   ├── firmware_check.sh       # Firmware analysis & CVE matching
-│   └── compliance.sh           # Compliance standard validation
-├── python/
-│   ├── modbus_audit.py         # Modbus TCP deep auditor
-│   ├── dnp3_check.py           # DNP3 protocol checker
-│   ├── mqtt_audit.py           # MQTT broker auditor
-│   ├── opcua_scan.py           # OPC-UA security scanner
-│   ├── cve_lookup.py           # CVE intelligence lookup
-│   └── report_gen.py           # HTML/JSON report generator
-├── gui/
-│   └── index.html              # Web-based GUI (GitHub Pages)
-├── configs/
-│   └── default.conf            # Default configuration
-├── docs/
-│   └── screenshots/            # README screenshots
-├── .github/
-│   └── workflows/
-│       └── ci.yml              # CI pipeline
-├── LICENSE                     # MIT License
-└── README.md                   # This file
-```
+- It does not write to a device or change a setting, and it uses no exploit.
+- It sees one device from one place. What is behind a serial gateway stays hidden.
+- A quiet port proves little. A firewall between you and the device gives the same answer.
+- Its CVE list is short. The versions that are affected and fixed are in the advisory of the vendor.
 
----
-
-## Usage
-
-```
-OTAUD — OT/ICS/IoT Security Auditing Toolkit v1.0.0
-Author: Ali AlEnezi (SiteQ8)
-
-USAGE:
-    ./otaud.sh [OPTIONS] -t <target>
-    ./otaud.sh --interactive
-
-OPTIONS:
-    -t, --target <ip/range>     Target IP address or CIDR range
-    -s, --scan <type>           Scan type: full | quick | compliance
-    -m, --module <name>         Run a specific module only
-    -o, --output <format>       Output: html | json | txt (default: html)
-    -c, --compliance <std>      Standard: iec62443 | nist80082 | nerccip | iso27001
-    -T, --threads <n>           Thread count (default: 10)
-    -v, --verbose               Enable verbose/debug output
-    -n, --dry-run               Show what would run without executing
-    -i, --interactive           Launch interactive menu
-    -h, --help                  Show this help message
-    -V, --version               Show version
-
-EXAMPLES:
-    ./otaud.sh -t 192.168.1.0/24 -s full
-    ./otaud.sh -t 10.0.0.50 -m protocol_audit -v
-    ./otaud.sh -t 172.16.0.0/16 -s compliance -c iec62443
-    ./otaud.sh --interactive
-```
-
----
-
-## Dependencies
-
-**Required:**
-- Bash 4.0+
-- Python 3.8+
-
-**Recommended (for full functionality):**
-- `nmap`: network scanning and NSE scripts
-- `curl`: web interface checks
-- `openssl`: TLS/SSL analysis
-- `jq`: JSON processing
-- `dig`: DNS checks
-- `snmpwalk`: SNMP auditing
-- `netcat (nc)`: banner grabbing
+## Tests
 
 ```bash
-# Install all dependencies (Debian/Ubuntu)
-sudo apt update && sudo apt install -y nmap curl openssl jq dnsutils snmp netcat-openbsd
+python3 -m unittest discover -s tests
 ```
 
----
+They run every module against a device that does not exist: small scripts in `tests/stand_in/` answer in its place, and no test opens a connection. `tests/sample.sh` writes the sample report the same way.
 
-## Web GUI
+<!-- about -->
+## The author and the book
 
-OTAUD includes a web-based GUI hosted on GitHub Pages that documents all modules, protocols, architecture mapping, and usage examples:
+<a href="https://cyberingulf.3li.info/"><img src="gui/about/books-en.webp" width="360" align="right" alt="The two books standing side by side, the English textbook in front and the Arabic reference behind it"></a>
 
-**[https://siteq8.github.io/OTAUD/gui/](https://siteq8.github.io/OTAUD/gui/)**
+OTAUD is by [Ali AlEnezi](https://3li.info), a senior security architect in Kuwait who leads security architecture at one of the largest financial institutions in the country and chairs cybersecurity risk committees in the financial sector in Kuwait and the Arabian Gulf.
 
----
+Its information is used to update his textbook, [Cybersecurity in the Gulf](https://cyberingulf.3li.info/). When IEC 62443 or another standard that the tool asks about has a new edition, its questions are rewritten here first, and what the book says about it is then compared with them item by item. It adds:
 
-## Disclaimer
+- Questions from IEC 62443, NIST SP 800-82, NERC CIP and ISO 27001, 38 of them, that an operator can answer (chapter 4, Laws, Regulations, and Standards)
+- A full report on a made up pump station, where every line says what was found and what to do (chapter 14, Critical Infrastructure and Operational Technology)
+- What each check sends to the device, so that whoever permits it knows what they are permitting (chapter 20, Offensive Security and Assurance)
 
-**OTAUD is designed for authorized security assessments only.** Always obtain proper written authorization before scanning any network or system. Unauthorized scanning of computer systems is illegal in most jurisdictions.
+The [About page](https://siteq8.github.io/OTAUD/gui/about/) shows where each of these lands in the book.
 
-This tool is provided for **defensive security purposes**, to help organizations identify and remediate vulnerabilities in their OT environments before adversaries can exploit them.
+<br clear="both">
 
----
+<div dir="rtl">
 
-## Contributing
+## عن الأداة والكتاب
 
-Contributions are welcome! Feel free to:
+<a href="https://gulfcyber.3li.info/"><img src="gui/about/books-ar.webp" width="360" align="left" alt="الكتابان واقفان جنبا إلى جنب، المرجع العربي في الأمام والكتاب الإنجليزي خلفه"></a>
 
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/new-module`)
-3. Commit your changes (`git commit -m 'Add new module'`)
-4. Push to the branch (`git push origin feature/new-module`)
-5. Open a Pull Request
+أداة من سطر الأوامر تفحص جهازا واحدا في المصنع عبر الشبكة، فتبين ما يجيب من الخدمات الصناعية وما بقي من الخدمات القديمة وما العمل في كل منها، وهي لمن يؤمن المصنع ومعه إذن بفحصه.
 
----
+أعدها [علي العنزي](https://3li.info)، وهو مهندس وقيادي في أمن المعلومات يقود هندسة الأمن في إحدى كبرى المؤسسات المالية في الكويت، ويرأس لجانا لمخاطر الأمن السيبراني في القطاع المالي في الكويت والخليج العربي.
 
-## Demo data
+تستخدم معلومات الأداة في تحديث كتابه [«المرجع الخليجي الشامل في الأمن السيبراني»](https://gulfcyber.3li.info/).
 
-Demo data: the screenshots in this README show sample output that only shows how the tool works. The hosts and addresses in them are examples from private ranges and describe no real site.
+حين تصدر طبعة جديدة من IEC 62443 أو من معيار آخر تسأل عنه الأداة، تعدل أسئلته فيها ثم يقابل بها ما كتب عنه في الكتاب بندا بندا.
+
+- أسئلة يجيب عنها مشغل المصنع نفسه، وعددها 38 سؤالا، من IEC 62443 وNIST SP 800-82 وNERC CIP وISO 27001 (الفصل 4، الحوكمة والسياسات والأطر والامتثال)
+- تقرير فحص كامل لمحطة ضخ متخيلة، في كل سطر منه ما وجد وما العمل (الفصل 12، أمن الأنظمة الصناعية وإنترنت الأشياء)
+- ما يرسله كل فحص إلى الجهاز، ليعرف من يأذن بالفحص ما الذي يأذن به (الفصل 12، أمن الأنظمة الصناعية وإنترنت الأشياء)
+
+في [صفحة عن الأداة](https://siteq8.github.io/OTAUD/gui/about/ar/) موضع كل إضافة من فصول الكتاب.
+
+<br clear="both">
+
+</div>
+<!-- /about -->
 
 ## License
 
-This project is licensed under the **MIT License**, see the [LICENSE](LICENSE) file for details.
-
----
-
-## Author
-
-**Ali AlEnezi**, [@SiteQ8](https://github.com/SiteQ8)
-
-Built with passion for securing critical infrastructure. 🔒
+MIT, see [LICENSE](LICENSE).
