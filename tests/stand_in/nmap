@@ -1,0 +1,9 @@
+#!/bin/sh
+echo "nmap $*" >> "${STAND_IN_CALLS:-/dev/null}"
+case "$*" in
+    *" -sn "*) echo "Nmap scan report for 203.0.113.45" ;;
+    *" -oG "*) printf 'Host: 203.0.113.45 ()\tPorts: 22/open/tcp//ssh///, 23/open/tcp//telnet///, 80/open/tcp//http///, 502/open/tcp//mbap///, 5900/open/tcp//vnc///\n# Nmap done: 1 IP address (1 host up) scanned\n' ;;
+    *modbus-discover*) printf '502/tcp open  modbus\n| modbus-discover: \n|   sid 0x1: \n|_    Slave ID data: PUMP-CTL-2\n' ;;
+    *"-sU -p 69 "*) echo "69/udp open  tftp" ;;
+    *) echo "0/udp closed" ;;
+esac

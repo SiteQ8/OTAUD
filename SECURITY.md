@@ -1,17 +1,5 @@
-# Security Policy
+# Security
 
-This document outlines our policy for reporting security vulnerabilities in the **OTAUD** project. We take security seriously and appreciate your efforts to improve the security of our software.
+If you find a weakness in OTAUD, please write to site@hotmail.com and not in an issue. Say what it is and how to repeat it. You get an answer within 48 hours, and the weakness is made public after it is fixed.
 
-## Reporting a Vulnerability
-
-If you discover a security vulnerability, please report it by sending an email to **site@hotmail.com**. Please include a detailed description of your findings, along with steps to reproduce the vulnerability if applicable.
-
-## Expected Response
-
-We will confirm receipt of your report within 48 hours and provide an estimated timeline for addressing the issue. We may ask for additional information during our investigation.
-
-## Disclosure Policy
-
-After we have assessed the vulnerability and have released a fix, we will disclose the issue publicly, including detailed information about the vulnerability and how it was resolved.
-
-## Thank you for helping us keep our project secure!
+This is the same address for a check that did harm to a device. Name the device and the module, and leave out where the plant is.

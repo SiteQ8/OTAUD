@@ -1,0 +1,2 @@
+#!/bin/sh
+echo "ntpdate $*" >> "${STAND_IN_CALLS:-/dev/null}"

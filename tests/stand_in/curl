@@ -1,0 +1,15 @@
+#!/bin/sh
+echo "curl $*" >> "${STAND_IN_CALLS:-/dev/null}"
+for last; do :; done
+case "$*" in
+    *"%{http_code}"*)
+        case "$*" in
+            *"-u admin:1234"*) printf 200 ;;
+            *"-u "*) printf 401 ;;
+            *:80/\ *|*:80/|*/firmware*) printf 401 ;;
+            *) printf 404 ;;
+        esac ;;
+    *-skI*) printf 'HTTP/1.1 401 Unauthorized\r\nServer: Apache/2.2.15\r\nWWW-Authenticate: Basic realm="Pump station"\r\n\r\n' ;;
+    */api/*|*info*) ;;
+    *) printf '<html><head><title>Pump station 2 HMI</title></head><body>Sign in. Firmware V2.1.0 <script>alert(1)</script></body></html>' ;;
+esac

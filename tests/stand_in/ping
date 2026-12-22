@@ -1,0 +1,2 @@
+#!/bin/sh
+echo "ping $*" >> "${STAND_IN_CALLS:-/dev/null}"

@@ -1,0 +1,2 @@
+#!/bin/sh
+echo "203.0.113.45 dev eth0 lladdr 02:00:00:00:00:45 REACHABLE"

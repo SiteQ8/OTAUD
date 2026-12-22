@@ -1,0 +1,2 @@
+#!/bin/sh
+echo "openssl $*" >> "${STAND_IN_CALLS:-/dev/null}"

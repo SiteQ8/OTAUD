@@ -1,428 +1,270 @@
 #!/usr/bin/env bash
-# ╔══════════════════════════════════════════════════════════════════════╗
-# ║  OTAUD - OT/ICS/IoT Security Auditing Toolkit                      ║
-# ║  Author : Ali AlEnezi (SiteQ8)                                      ║
-# ║  License: MIT                                                       ║
-# ║  Repo   : https://github.com/SiteQ8/OTAUD                          ║
-# ╚══════════════════════════════════════════════════════════════════════╝
-#
-# Security auditing framework for
-# Industrial Control Systems (ICS), IoT devices, and Operational
-# Technology (OT) environments.
+# OTAUD checks a device of a plant from the network and writes down what it finds and what to do about it.
+# Use it only on systems that you own or have written permission to test.
+# By Ali AlEnezi, under the MIT licence. https://github.com/SiteQ8/OTAUD
 
-set -euo pipefail
-IFS=$'\n\t'
+set -uo pipefail
 
-# ── Globals ───────────────────────────────────────────────────────────
 VERSION="1.0.0"
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-MODULES_DIR="${SCRIPT_DIR}/modules"
-PYTHON_DIR="${SCRIPT_DIR}/python"
-CONFIGS_DIR="${SCRIPT_DIR}/configs"
-REPORT_DIR="${SCRIPT_DIR}/reports"
-LOG_FILE="${REPORT_DIR}/otaud_$(date +%Y%m%d_%H%M%S).log"
-TIMESTAMP="$(date +%Y-%m-%d\ %H:%M:%S)"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPORTS="${OTAUD_REPORTS:-$HERE/reports}"
+PYTHON="$HERE/python"
 
-# Colors
-RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
-BLUE='\033[0;34m'; CYAN='\033[0;36m'; MAGENTA='\033[0;35m'
-BOLD='\033[1m'; DIM='\033[2m'; NC='\033[0m'
-
-# Defaults
 TARGET=""
-SCAN_TYPE="full"
-OUTPUT_FORMAT="html"
+SCAN="full"
+OUTPUT="html"
+STANDARD="iec62443"
+THREADS=10
 VERBOSE=0
 DRY_RUN=0
-COMPLIANCE_STD="iec62443"
-THREADS=10
+PASSWORDS=0
+LOG=""
+PART=""
 
-# ── Utility Functions ─────────────────────────────────────────────────
+FULL=(network_scan protocol_audit config_audit plc_check scada_audit iot_scan firmware_check compliance)
+QUICK=(network_scan protocol_audit iot_scan)
 
-log() {
-    local level="$1"; shift
-    local msg="$*"
-    local ts
-    ts="$(date +%H:%M:%S)"
-    case "$level" in
-        INFO)  echo -e "${CYAN}[${ts}]${NC} ${GREEN}[INFO]${NC}  $msg" ;;
-        WARN)  echo -e "${CYAN}[${ts}]${NC} ${YELLOW}[WARN]${NC}  $msg" ;;
-        ERROR) echo -e "${CYAN}[${ts}]${NC} ${RED}[ERROR]${NC} $msg" ;;
-        DEBUG) [[ $VERBOSE -eq 1 ]] && echo -e "${CYAN}[${ts}]${NC} ${DIM}[DEBUG]${NC} $msg" ;;
-        CRIT)  echo -e "${CYAN}[${ts}]${NC} ${RED}${BOLD}[CRIT]${NC}  $msg" ;;
+declare -A WHAT=(
+    [network_scan]="Which devices answer, on which ports, and who made them"
+    [protocol_audit]="Ten industrial protocols: which of them answer, and what that means"
+    [config_audit]="Web pages, SNMP, Telnet, SSH, FTP, time, DNS and TLS"
+    [plc_check]="Controllers, operator screens and serial gateways that can be reached"
+    [scada_audit]="SCADA servers, databases, historians and remote access"
+    [iot_scan]="Cameras, printers, hubs, message brokers and where they update from"
+    [firmware_check]="Versions that are given away, old ones, and debug ports"
+    [compliance]="Six measurements, and what a standard asks you to check by hand"
+)
+
+if [[ -t 1 ]]; then
+    RED=$'\e[31m' YELLOW=$'\e[33m' BOLD=$'\e[1m' DIM=$'\e[2m' OFF=$'\e[0m'
+else
+    RED="" YELLOW="" BOLD="" DIM="" OFF=""
+fi
+
+# ---------- what every module writes with ----------
+
+note()  { printf '%s\n' "$*"; }
+debug() { [[ $VERBOSE -eq 1 ]] && printf '%s%s%s\n' "$DIM" "$*" "$OFF"; return 0; }
+fail()  { printf 'otaud: %s\n' "$*" >&2; exit 1; }
+
+# a heading, which also names the part of the report that the findings after it go into
+part()  { PART="$1"; printf '\n%s%s%s\n' "$BOLD" "$1" "$OFF"; }
+
+# What a device sends is printed and saved without control characters, and not all of it.
+clean() { sed $'s/\e\\[[0-9;]*[A-Za-z]//g' | tr -cd '[:print:]\n' | cut -c "1-${1:-120}"; }
+
+# finding LEVEL TEXT [WHAT TO DO]
+# The levels are critical, warning, info, and hand for what nobody can see from the network.
+finding() {
+    local colour="" word="$1"
+    case "$1" in
+        critical) colour="$RED" ;;
+        warning)  colour="$YELLOW" ;;
+        hand)     word="by hand" ;;
     esac
-    echo "[${ts}] [${level}] ${msg}" >> "$LOG_FILE" 2>/dev/null || true
+    printf '  %s%-9s%s %s\n' "$colour" "$word" "$OFF" "$2"
+    [[ -n "${3:-}" ]] && printf '            %s%s%s\n' "$DIM" "$3" "$OFF"
+    [[ -n "$LOG" ]] && printf '%s\t%s\t%s\t%s\n' "$1" "$PART" "${2//$'\t'/ }" "${3:-}" >> "$LOG"
+    return 0
 }
 
-banner() {
-    echo -e "${CYAN}${BOLD}"
-    cat << 'BANNER'
+# Two modules can come across the same thing. The one that comes first reports it.
+declare -A SAID
+once() { [[ -z "${SAID[$1]:-}" ]] && SAID[$1]=yes; }
 
-   ▄██████▄      ███        ▄████████ ███    █▄  ████████▄
-  ███    ███  ▀█████████▄  ███    ███ ███    ███ ███   ▀███
-  ███    ███     ▀███▀▀██  ███    ███ ███    ███ ███    ███
-  ███    ███      ███   ▀  ███    ███ ███    ███ ███    ███
-  ███    ███      ███    ▀███████████ ███    ███ ███    ███
-  ███    ███      ███      ███    ███ ███    ███ ███    ███
-  ███    ███      ███      ███    ███ ███    ███ ███   ▄███
-   ▀██████▀      ▄████▀    ███    █▀  ████████▀  ████████▀
+# ---------- how every module asks ----------
 
-BANNER
-    echo -e "${NC}"
-    echo -e "  ${BOLD}OT / ICS / IoT Security Auditing Toolkit${NC}"
-    echo -e "  ${DIM}Version ${VERSION} | by Ali AlEnezi (SiteQ8)${NC}"
-    echo -e "  ${DIM}────────────────────────────────────────────${NC}"
-    echo ""
-}
+have() { command -v "$1" > /dev/null 2>&1; }
 
-separator() {
-    echo -e "${DIM}──────────────────────────────────────────────────────────${NC}"
-}
+# Opens a connection and closes it without sending a byte. Two seconds, because a firewall may never answer.
+# shellcheck disable=SC2016
+try_port() { timeout 2 bash -c 'exec 3<> "/dev/tcp/$0/$1"' "$1" "$2" 2> /dev/null; }
 
-check_root() {
-    if [[ $EUID -ne 0 ]]; then
-        log WARN "Some modules require root privileges for full functionality."
-        log WARN "Consider running with: sudo $0 $*"
+# Each port is tried once in a run, and every module after that remembers the answer.
+declare -A SEEN
+port_open() {
+    local key="$1:$2"
+    if [[ -z "${SEEN[$key]:-}" ]]; then
+        debug "  trying $key"
+        if try_port "$1" "$2"; then SEEN[$key]=yes; else SEEN[$key]=no; fi
     fi
+    [[ "${SEEN[$key]}" == yes ]]
 }
 
-check_dependencies() {
-    log INFO "Checking dependencies..."
-    local deps=(nmap curl wget python3 jq dig ss arp)
-    local missing=()
-    for dep in "${deps[@]}"; do
-        if ! command -v "$dep" &>/dev/null; then
-            missing+=("$dep")
-        fi
-    done
-    if [[ ${#missing[@]} -gt 0 ]]; then
-        log WARN "Missing optional dependencies: ${missing[*]}"
-        log INFO "Install with: sudo apt install ${missing[*]}"
-    else
-        log INFO "All dependencies satisfied."
+# What a service says when somebody connects, without asking it anything
+greeting() { timeout 3 nc -w 2 "$1" "$2" < /dev/null 2> /dev/null | head -1 | clean; }
+
+address() { case "$2" in 443|4443|8443) echo "https://$1:$2" ;; *) echo "http://$1:$2" ;; esac; }
+
+# Fills HEAD and PAGE with what a web server answers on a port. Each page is read once in a run.
+declare -A HEADS PAGES
+HEAD=""
+PAGE=""
+fetch() {
+    local key="$1:$2"
+    if [[ -z "${HEADS[$key]+read}" ]]; then
+        HEADS[$key]="$(curl -skI --max-time 5 "$(address "$1" "$2")/" 2> /dev/null | tr -d '\r\0')"
+        PAGES[$key]="$(curl -sk --max-time 5 "$(address "$1" "$2")/" 2> /dev/null | head -c 20000 | tr -d '\0')"
     fi
+    HEAD="${HEADS[$key]}"
+    PAGE="${PAGES[$key]}"
 }
+header() { sed -n "s/^$1: *//Ip" <<< "$HEAD" | head -1 | clean; }
 
-# ── Module Loader ─────────────────────────────────────────────────────
+# its words with commas between them
+listed() { local all; all="$(printf '%s, ' "$@")"; printf '%s' "${all%, }"; }
 
-load_module() {
-    local module="$1"
-    local module_path="${MODULES_DIR}/${module}.sh"
-    if [[ -f "$module_path" ]]; then
-        source "$module_path"
-        log DEBUG "Loaded module: $module"
-    else
-        log ERROR "Module not found: $module_path"
-        return 1
-    fi
-}
+# The number a web address answers with, 000 when it does not. More curl options can follow.
+status() { local url="$1"; shift; curl -sk -o /dev/null -w '%{http_code}' --max-time 3 "$@" "$url" 2> /dev/null; }
+
+# nmap with one question at a time and a pause before the next
+scan() { have nmap && nmap -n -Pn --max-parallelism 1 --max-retries 1 --scan-delay 150ms "$@" 2> /dev/null; }
+udp_open() { scan -sU -p "$2" "$1" | grep -Eq '^[0-9]+/udp +open '; }
+script_lines() { sed -n 's/^|[_ ]*//p' | grep -v ': *$' | clean 160 | head -20; }
+
+# ---------- running the modules ----------
 
 run_module() {
-    local module="$1"; shift
-    separator
-    echo -e "${MAGENTA}${BOLD}▶ Running Module: ${module}${NC}"
-    separator
-    load_module "$module"
-    if declare -f "run_${module}" &>/dev/null; then
-        "run_${module}" "$@"
+    local module="$1"
+    [[ -n "${WHAT[$module]:-}" ]] || fail "there is no module called $module. They are: ${FULL[*]}"
+    if [[ $DRY_RUN -eq 1 ]]; then
+        printf '  %-15s %s\n' "$module" "${WHAT[$module]}"
+        return
+    fi
+    # shellcheck source=/dev/null
+    source "$HERE/modules/$module.sh"
+    "run_$module" "$TARGET"
+}
+
+begin() {
+    note "OTAUD $VERSION"
+    note "Use it only on systems that you own or have written permission to test."
+    note "Even a gentle check can stop a controller, so tell the control room before you start."
+    if [[ $DRY_RUN -eq 1 ]]; then
+        note ""
+        note "Dry run. Nothing is sent to $TARGET. These modules would run:"
+        return
+    fi
+    mkdir -p "$REPORTS" || fail "cannot write to $REPORTS"
+    LOG="$REPORTS/otaud_$(date +%Y%m%d_%H%M%S).log"
+    : > "$LOG" || fail "cannot write to $LOG"
+    local missing=() tool
+    for tool in nmap curl nc openssl snmpwalk dig python3; do have "$tool" || missing+=("$tool"); done
+    if [[ ${#missing[@]} -gt 0 ]]; then
+        note "Not installed here, so what needs them is left out: ${missing[*]}"
+    fi
+}
+
+report() {
+    local file="${LOG%.log}" critical warnings hand
+    critical="$(grep -c $'^critical\t' "$LOG")"
+    warnings="$(grep -c $'^warning\t' "$LOG")"
+    hand="$(grep -c $'^hand\t' "$LOG")"
+    printf '\n%s critical, %s %s and %s to check by hand.\n' "$critical" "$warnings" "$([[ $warnings -eq 1 ]] && echo warning || echo warnings)" "$hand"
+    if have python3; then
+        local asked=()
+        if grep -q ', by hand' "$LOG"; then asked=(--standard "$STANDARD"); fi
+        python3 "$PYTHON/report_gen.py" --log "$LOG" --target "$TARGET" --format "$OUTPUT" --output "$file.$OUTPUT" "${asked[@]}"
     else
-        log ERROR "Module '$module' does not export run_${module}()"
+        note "The findings are in $LOG. The report needs python3."
     fi
 }
 
-# ── Main Scan Orchestrator ────────────────────────────────────────────
-
-run_full_audit() {
-    local target="$1"
-    log INFO "Starting FULL OT/ICS/IoT audit on target: ${BOLD}${target}${NC}"
-    echo ""
-
-    local modules=(
-        network_scan
-        protocol_audit
-        config_audit
-        plc_check
-        scada_audit
-        iot_scan
-        firmware_check
-        compliance
-    )
-
-    local total=${#modules[@]}
-    local current=0
-
-    for mod in "${modules[@]}"; do
-        ((current++))
-        echo -e "\n${BLUE}[${current}/${total}]${NC} ${BOLD}${mod}${NC}"
-        if [[ -f "${MODULES_DIR}/${mod}.sh" ]]; then
-            run_module "$mod" "$target"
-        else
-            log WARN "Skipping ${mod} — module file not found"
-        fi
-    done
-
-    separator
-    log INFO "Full audit completed. Generating report..."
-    generate_report "$target"
-}
-
-run_quick_scan() {
-    local target="$1"
-    log INFO "Starting QUICK scan on target: ${BOLD}${target}${NC}"
-    local quick_modules=(network_scan protocol_audit iot_scan)
-    for mod in "${quick_modules[@]}"; do
-        run_module "$mod" "$target"
-    done
-    generate_report "$target"
-}
-
-run_compliance_only() {
-    local target="$1"
-    log INFO "Running compliance check (${COMPLIANCE_STD}) on: ${BOLD}${target}${NC}"
-    run_module compliance "$target" "$COMPLIANCE_STD"
-    generate_report "$target"
-}
-
-# ── Report Generator ─────────────────────────────────────────────────
-
-generate_report() {
-    local target="$1"
-    local report_file="${REPORT_DIR}/otaud_report_$(date +%Y%m%d_%H%M%S)"
-
-    if command -v python3 &>/dev/null && [[ -f "${PYTHON_DIR}/report_gen.py" ]]; then
-        python3 "${PYTHON_DIR}/report_gen.py" \
-            --log "$LOG_FILE" \
-            --target "$target" \
-            --format "$OUTPUT_FORMAT" \
-            --output "${report_file}.${OUTPUT_FORMAT}" \
-            --standard "$COMPLIANCE_STD" 2>/dev/null && \
-        log INFO "Report saved: ${report_file}.${OUTPUT_FORMAT}" || \
-        log WARN "Python report generator failed, falling back to text"
+run() {
+    [[ "$TARGET" =~ ^[A-Za-z0-9][A-Za-z0-9._:-]*(/[0-9]{1,2})?$ ]] || fail "give one address with -t, for example -t 203.0.113.45"
+    if [[ "$TARGET" == */* && "$SCAN" != "module:network_scan" ]]; then
+        fail "a range goes only with -m network_scan. Every other check takes one device at a time."
     fi
-
-    # Always produce a text summary
-    {
-        echo "═══════════════════════════════════════════════════════"
-        echo "  OTAUD Audit Report — $(date)"
-        echo "  Target: $target"
-        echo "  Scan Type: $SCAN_TYPE"
-        echo "  Compliance Standard: $COMPLIANCE_STD"
-        echo "═══════════════════════════════════════════════════════"
-        echo ""
-        cat "$LOG_FILE" 2>/dev/null || echo "(no log data)"
-    } > "${report_file}.txt"
-
-    log INFO "Text report saved: ${report_file}.txt"
-}
-
-# ── Interactive Menu ──────────────────────────────────────────────────
-
-interactive_menu() {
-    while true; do
-        echo ""
-        echo -e "${BOLD}┌─────────────────────────────────────┐${NC}"
-        echo -e "${BOLD}│       OTAUD — Main Menu             │${NC}"
-        echo -e "${BOLD}├─────────────────────────────────────┤${NC}"
-        echo -e "${BOLD}│${NC}  ${GREEN}1)${NC} Full OT/ICS/IoT Audit           ${BOLD}│${NC}"
-        echo -e "${BOLD}│${NC}  ${GREEN}2)${NC} Quick Network Scan              ${BOLD}│${NC}"
-        echo -e "${BOLD}│${NC}  ${GREEN}3)${NC} Protocol Analysis               ${BOLD}│${NC}"
-        echo -e "${BOLD}│${NC}  ${GREEN}4)${NC} PLC / HMI Security Check        ${BOLD}│${NC}"
-        echo -e "${BOLD}│${NC}  ${GREEN}5)${NC} SCADA System Audit              ${BOLD}│${NC}"
-        echo -e "${BOLD}│${NC}  ${GREEN}6)${NC} IoT Device Discovery            ${BOLD}│${NC}"
-        echo -e "${BOLD}│${NC}  ${GREEN}7)${NC} Firmware Analysis               ${BOLD}│${NC}"
-        echo -e "${BOLD}│${NC}  ${GREEN}8)${NC} Configuration Audit             ${BOLD}│${NC}"
-        echo -e "${BOLD}│${NC}  ${GREEN}9)${NC} Compliance Check                ${BOLD}│${NC}"
-        echo -e "${BOLD}│${NC}  ${CYAN}10)${NC} Python Advanced Modules         ${BOLD}│${NC}"
-        echo -e "${BOLD}│${NC}  ${YELLOW}11)${NC} Generate Report                ${BOLD}│${NC}"
-        echo -e "${BOLD}│${NC}  ${RED}0)${NC}  Exit                           ${BOLD}│${NC}"
-        echo -e "${BOLD}└─────────────────────────────────────┘${NC}"
-        echo ""
-        read -rp "$(echo -e "${CYAN}Select option [0-11]: ${NC}")" choice
-
-        case "$choice" in
-            1)
-                read -rp "Target IP/Range: " t
-                run_full_audit "$t"
-                ;;
-            2)
-                read -rp "Target IP/Range: " t
-                run_module network_scan "$t"
-                ;;
-            3)
-                read -rp "Target IP: " t
-                run_module protocol_audit "$t"
-                ;;
-            4)
-                read -rp "Target IP: " t
-                run_module plc_check "$t"
-                ;;
-            5)
-                read -rp "Target IP: " t
-                run_module scada_audit "$t"
-                ;;
-            6)
-                read -rp "Target IP/Range: " t
-                run_module iot_scan "$t"
-                ;;
-            7)
-                read -rp "Target IP or firmware file path: " t
-                run_module firmware_check "$t"
-                ;;
-            8)
-                read -rp "Target IP or config file: " t
-                run_module config_audit "$t"
-                ;;
-            9)
-                echo -e "Standards: ${GREEN}iec62443${NC} | ${GREEN}nist80082${NC} | ${GREEN}nerccip${NC} | ${GREEN}iso27001${NC}"
-                read -rp "Standard [iec62443]: " std
-                COMPLIANCE_STD="${std:-iec62443}"
-                read -rp "Target IP/Range: " t
-                run_compliance_only "$t"
-                ;;
-            10)
-                python_modules_menu
-                ;;
-            11)
-                read -rp "Target (for report header): " t
-                generate_report "${t:-unknown}"
-                ;;
-            0)
-                echo -e "${GREEN}Exiting OTAUD. Stay secure!${NC}"
-                exit 0
-                ;;
-            *)
-                log WARN "Invalid option: $choice"
-                ;;
-        esac
-    done
-}
-
-python_modules_menu() {
-    echo ""
-    echo -e "${BOLD}Python Advanced Modules${NC}"
-    echo -e "  ${GREEN}a)${NC} Modbus TCP Auditor"
-    echo -e "  ${GREEN}b)${NC} DNP3 Protocol Checker"
-    echo -e "  ${GREEN}c)${NC} MQTT Broker Audit"
-    echo -e "  ${GREEN}d)${NC} OPC-UA Scanner"
-    echo -e "  ${GREEN}e)${NC} CVE Lookup for OT Devices"
-    echo -e "  ${GREEN}f)${NC} Back"
-    echo ""
-    read -rp "$(echo -e "${CYAN}Select [a-f]: ${NC}")" py_choice
-
-    case "$py_choice" in
-        a) read -rp "Modbus target IP: " t
-           python3 "${PYTHON_DIR}/modbus_audit.py" --target "$t" ;;
-        b) read -rp "DNP3 target IP: " t
-           python3 "${PYTHON_DIR}/dnp3_check.py" --target "$t" ;;
-        c) read -rp "MQTT broker IP: " t
-           python3 "${PYTHON_DIR}/mqtt_audit.py" --target "$t" ;;
-        d) read -rp "OPC-UA server URL: " t
-           python3 "${PYTHON_DIR}/opcua_scan.py" --target "$t" ;;
-        e) read -rp "Device/vendor keyword: " t
-           python3 "${PYTHON_DIR}/cve_lookup.py" --query "$t" ;;
-        f) return ;;
-        *) log WARN "Invalid option" ;;
+    begin
+    local module
+    case "$SCAN" in
+        full)       for module in "${FULL[@]}"; do run_module "$module"; done ;;
+        quick)      for module in "${QUICK[@]}"; do run_module "$module"; done ;;
+        compliance) run_module compliance ;;
+        module:*)   run_module "${SCAN#module:}" ;;
+        *)          fail "there is no scan called $SCAN. Use full, quick or compliance." ;;
     esac
+    [[ $DRY_RUN -eq 1 ]] || report
 }
 
-# ── Usage / Help ──────────────────────────────────────────────────────
+menu() {
+    local choice i
+    while true; do
+        note ""
+        for i in "${!FULL[@]}"; do printf '  %s  %-15s %s\n' "$((i + 1))" "${FULL[$i]}" "${WHAT[${FULL[$i]}]}"; done
+        note "  9  everything above"
+        note "  0  leave"
+        read -rp "Which one? " choice || return 0
+        case "$choice" in
+            0)     return 0 ;;
+            [1-8]) SCAN="module:${FULL[$((choice - 1))]}" ;;
+            9)     SCAN="full" ;;
+            *)     continue ;;
+        esac
+        read -rp "Which address? " TARGET || return 0
+        if [[ "$SCAN" == full || "$SCAN" == module:compliance ]]; then
+            read -rp "Which standard, iec62443, nist80082, nerccip, iso27001 or all? [$STANDARD] " choice
+            STANDARD="${choice:-$STANDARD}"
+        fi
+        (run)
+    done
+}
 
 usage() {
     cat << EOF
-${BOLD}OTAUD — OT/ICS/IoT Security Auditing Toolkit v${VERSION}${NC}
-${DIM}Author: Ali AlEnezi (SiteQ8)${NC}
+OTAUD $VERSION, checks a device of a plant from the network and writes a report.
+Use it only on systems that you own or have written permission to test.
 
-${BOLD}USAGE:${NC}
-    $0 [OPTIONS] -t <target>
-    $0 --interactive
+  ./otaud.sh -t 203.0.113.0/24 -m network_scan     list the devices of a network
+  ./otaud.sh -t 203.0.113.45                       run every module on one device
+  ./otaud.sh -t 203.0.113.45 -n                    say what would run, and send nothing
+  ./otaud.sh -i                                    choose from a menu
 
-${BOLD}OPTIONS:${NC}
-    -t, --target <ip/range>     Target IP address or CIDR range
-    -s, --scan <type>           Scan type: full | quick | compliance
-    -m, --module <name>         Run a specific module only
-    -o, --output <format>       Output: html | json | txt | pdf (default: html)
-    -c, --compliance <std>      Standard: iec62443 | nist80082 | nerccip | iso27001
-    -T, --threads <n>           Thread count (default: 10)
-    -v, --verbose               Enable verbose/debug output
-    -n, --dry-run               Show what would run without executing
-    -i, --interactive           Launch interactive menu
-    -h, --help                  Show this help message
-    -V, --version               Show version
+  -t, --target ADDRESS    one device, or a range together with -m network_scan
+  -s, --scan TYPE         full, quick (network, protocols, IoT) or compliance. The default is full.
+  -m, --module NAME       one module only
+  -c, --compliance NAME   iec62443, nist80082, nerccip, iso27001 or all. The default is iec62443.
+  -p, --passwords         also try the passwords that devices are shipped with. It can lock an account.
+  -o, --output FORMAT     html, json or txt. The default is html.
+  -T, --threads N         pings at one time when nmap is not installed. The default is 10.
+  -n, --dry-run           say what would run, and send nothing
+  -v, --verbose           name each port as it is tried
+  -i, --interactive       choose from a menu
+  -h, --help              this text
+  -V, --version           the version
 
-${BOLD}MODULES:${NC}
-    network_scan       Network discovery, host enumeration, port scanning
-    protocol_audit     Industrial protocol analysis (Modbus, DNP3, S7, EtherNet/IP)
-    config_audit       Configuration & hardening checks
-    plc_check          PLC/HMI/RTU security assessment
-    scada_audit        SCADA system security audit
-    iot_scan           IoT device discovery & vulnerability scan
-    firmware_check     Firmware version checks & known CVE matching
-    compliance         Compliance assessment against ICS standards
-
-${BOLD}EXAMPLES:${NC}
-    $0 -t 192.168.1.0/24 -s full
-    $0 -t 10.0.0.50 -m protocol_audit -v
-    $0 -t 172.16.0.0/16 -s compliance -c iec62443
-    $0 --interactive
-
+The modules:
 EOF
+    local module
+    for module in "${FULL[@]}"; do printf '  %-15s %s\n' "$module" "${WHAT[$module]}"; done
 }
-
-# ── Argument Parser ───────────────────────────────────────────────────
-
-parse_args() {
-    while [[ $# -gt 0 ]]; do
-        case "$1" in
-            -t|--target)      TARGET="$2"; shift 2 ;;
-            -s|--scan)        SCAN_TYPE="$2"; shift 2 ;;
-            -m|--module)      SCAN_TYPE="module:$2"; shift 2 ;;
-            -o|--output)      OUTPUT_FORMAT="$2"; shift 2 ;;
-            -c|--compliance)  COMPLIANCE_STD="$2"; shift 2 ;;
-            -T|--threads)     THREADS="$2"; shift 2 ;;
-            -v|--verbose)     VERBOSE=1; shift ;;
-            -n|--dry-run)     DRY_RUN=1; shift ;;
-            -i|--interactive) SCAN_TYPE="interactive"; shift ;;
-            -h|--help)        usage; exit 0 ;;
-            -V|--version)     echo "OTAUD v${VERSION}"; exit 0 ;;
-            *)                log ERROR "Unknown option: $1"; usage; exit 1 ;;
-        esac
-    done
-}
-
-# ── Entry Point ───────────────────────────────────────────────────────
 
 main() {
-    mkdir -p "$REPORT_DIR"
-    banner
-    parse_args "$@"
-    check_root "$@"
-    check_dependencies
-
-    export TARGET SCAN_TYPE OUTPUT_FORMAT VERBOSE DRY_RUN COMPLIANCE_STD THREADS
-    export MODULES_DIR PYTHON_DIR CONFIGS_DIR REPORT_DIR LOG_FILE
-
-    if [[ "$SCAN_TYPE" == "interactive" ]]; then
-        interactive_menu
-        return
-    fi
-
-    if [[ -z "$TARGET" ]]; then
-        log ERROR "No target specified. Use -t <target> or --interactive"
-        usage
-        exit 1
-    fi
-
-    case "$SCAN_TYPE" in
-        full)         run_full_audit "$TARGET" ;;
-        quick)        run_quick_scan "$TARGET" ;;
-        compliance)   run_compliance_only "$TARGET" ;;
-        module:*)     run_module "${SCAN_TYPE#module:}" "$TARGET" ;;
-        *)            log ERROR "Unknown scan type: $SCAN_TYPE"; exit 1 ;;
-    esac
-
-    echo ""
-    log INFO "Audit complete. Log: ${LOG_FILE}"
-    log INFO "Reports directory: ${REPORT_DIR}"
+    local interactive=0
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            -t|--target|-s|--scan|-m|--module|-o|--output|-c|--compliance|-T|--threads)
+                [[ $# -ge 2 ]] || fail "$1 needs a value" ;;&
+            -t|--target)      TARGET="$2"; shift 2 ;;
+            -s|--scan)        SCAN="$2"; shift 2 ;;
+            -m|--module)      SCAN="module:$2"; shift 2 ;;
+            -o|--output)      OUTPUT="$2"; shift 2 ;;
+            -c|--compliance)  STANDARD="$2"; shift 2 ;;
+            -T|--threads)     THREADS="$2"; shift 2 ;;
+            -p|--passwords)   PASSWORDS=1; shift ;;
+            -v|--verbose)     VERBOSE=1; shift ;;
+            -n|--dry-run)     DRY_RUN=1; shift ;;
+            -i|--interactive) interactive=1; shift ;;
+            -h|--help)        usage; return 0 ;;
+            -V|--version)     note "OTAUD $VERSION"; return 0 ;;
+            *)                fail "there is no option $1. See ./otaud.sh --help" ;;
+        esac
+    done
+    [[ "$OUTPUT" =~ ^(html|json|txt)$ ]] || fail "the output is html, json or txt"
+    [[ "$STANDARD" =~ ^(iec62443|nist80082|nerccip|iso27001|all)$ ]] || fail "the standard is iec62443, nist80082, nerccip, iso27001 or all"
+    [[ "$THREADS" =~ ^[1-9][0-9]?$ ]] || fail "threads is a number from 1 to 99"
+    if [[ $interactive -eq 1 ]]; then menu; else run; fi
 }
 
-main "$@"
+# The tests read this file for its functions, so it starts only when it is called by name.
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then main "$@"; fi

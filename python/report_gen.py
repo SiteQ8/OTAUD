@@ -1,151 +1,131 @@
 #!/usr/bin/env python3
-"""
-OTAUD: Audit Report Generator
-Generates HTML/JSON/TXT reports from audit log data.
-Author: Ali AlEnezi (SiteQ8)
+"""OTAUD: turns the log of a run into a report, as a web page, JSON or plain text.
+
+Each line of the log is one finding: its level, the part of the run it belongs to, what was found and what to do,
+with a tab between them.
 """
 
 import argparse
+import html
 import json
-import re
-import os
 from datetime import datetime
 
+LEVELS = {"critical": "Critical", "warning": "Warning", "hand": "By hand", "info": "Information"}
 
-def parse_log(log_path):
-    """Parse OTAUD log file into structured findings."""
-    findings = {"critical": [], "warning": [], "info": []}
-    try:
-        with open(log_path, 'r') as f:
-            for line in f:
-                line = line.strip()
-                if '[CRIT]' in line:
-                    findings['critical'].append(line.split('[CRIT]')[-1].strip())
-                elif '[WARN]' in line:
-                    findings['warning'].append(line.split('[WARN]')[-1].strip())
-                elif '[INFO]' in line:
-                    findings['info'].append(line.split('[INFO]')[-1].strip())
-    except FileNotFoundError:
-        print(f"Log file not found: {log_path}")
-    return findings
-
-
-def generate_html_report(findings, target, standard, output_path):
-    """Generate HTML audit report."""
-    html = f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<title>OTAUD Audit Report — {target}</title>
-<style>
-* {{ margin:0; padding:0; box-sizing:border-box; }}
-body {{ font-family:'Segoe UI',system-ui,sans-serif; background:#0a0e17; color:#c8ccd4; }}
-.container {{ max-width:1000px; margin:0 auto; padding:40px 20px; }}
-.header {{ text-align:center; margin-bottom:40px; padding:40px; background:linear-gradient(135deg,#0d1321,#1a2332);
-           border:1px solid #1e3a5f; border-radius:12px; }}
-.header h1 {{ color:#f0c040; font-size:28px; letter-spacing:2px; }}
-.header .meta {{ color:#7a8599; margin-top:10px; font-size:14px; }}
-.summary {{ display:grid; grid-template-columns:repeat(3,1fr); gap:20px; margin:30px 0; }}
-.stat {{ padding:24px; border-radius:10px; text-align:center; border:1px solid #1e3a5f; }}
-.stat.critical {{ background:#2a1015; border-color:#e74c3c; }}
-.stat.warning {{ background:#2a2010; border-color:#f39c12; }}
-.stat.info {{ background:#0d1a2a; border-color:#3498db; }}
-.stat .number {{ font-size:42px; font-weight:bold; }}
-.stat.critical .number {{ color:#e74c3c; }}
-.stat.warning .number {{ color:#f39c12; }}
-.stat.info .number {{ color:#3498db; }}
-.stat .label {{ color:#7a8599; margin-top:5px; text-transform:uppercase; font-size:12px; letter-spacing:1px; }}
-.section {{ margin:30px 0; }}
-.section h2 {{ color:#f0c040; font-size:18px; margin-bottom:15px; padding-bottom:8px; border-bottom:1px solid #1e3a5f; }}
-.finding {{ padding:12px 16px; margin:8px 0; border-radius:8px; border-left:4px solid; font-size:14px; }}
-.finding.critical {{ background:#1a0d0f; border-color:#e74c3c; }}
-.finding.warning {{ background:#1a1508; border-color:#f39c12; }}
-.finding.info {{ background:#0a1520; border-color:#3498db; }}
-.footer {{ text-align:center; margin-top:40px; padding:20px; color:#4a5568; font-size:12px; }}
-</style>
-</head>
-<body>
-<div class="container">
-    <div class="header">
-        <h1>OTAUD AUDIT REPORT</h1>
-        <div class="meta">
-            Target: {target} | Standard: {standard.upper()} | Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
-        </div>
-    </div>
-    <div class="summary">
-        <div class="stat critical"><div class="number">{len(findings['critical'])}</div><div class="label">Critical</div></div>
-        <div class="stat warning"><div class="number">{len(findings['warning'])}</div><div class="label">Warnings</div></div>
-        <div class="stat info"><div class="number">{len(findings['info'])}</div><div class="label">Informational</div></div>
-    </div>
+STYLE = """
+:root { --paper: #f4f3ea; --panel: #ffffff; --ink: #1f2814; --soft: #5a634d; --line: #d9d8c6; --band: #283618; --on: #fbf8ec;
+  --critical: #a3271a; --warning: #8a5300; --hand: #2f5d62; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.6 system-ui, 'Segoe UI', sans-serif; }
+header { padding: 40px 24px 36px; background: var(--band); color: var(--on); }
+header > * { max-width: 1040px; margin-inline: auto; }
+h1 { margin: 0 auto; font-size: 1.875rem; line-height: 1.25; }
+header p { margin-top: 8px; margin-bottom: 0; color: #d5d6c0; }
+main { max-width: 1088px; margin-inline: auto; padding: 8px 24px 64px; }
+h2 { margin: 40px 0 6px; font-size: 1.25rem; }
+table { width: 100%; border-collapse: collapse; }
+th { padding: 6px 16px 6px 0; border-bottom: 1px solid #a7a88f; color: var(--soft); font-weight: 400; text-align: left; }
+td { padding: 12px 16px 12px 0; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+th:first-child, td:first-child { width: 116px; }
+th:last-child, td:last-child { width: 42%; padding-right: 0; }
+.critical { color: var(--critical); font-weight: 600; }
+.warning { color: var(--warning); font-weight: 600; }
+.hand { color: var(--hand); font-weight: 600; }
+.info { color: var(--soft); }
+@media (max-width: 700px) {
+  thead { display: none; }
+  tr { display: block; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  td, td:first-child, td:last-child { display: block; width: auto; padding: 2px 0; border: 0; }
+}
+@media print { header { background: none; color: var(--ink); padding-top: 0; } header p { color: var(--soft); } tr { break-inside: avoid; } }
 """
-    if findings['critical']:
-        html += '    <div class="section"><h2>Critical Findings</h2>\n'
-        for f in findings['critical']:
-            html += f'        <div class="finding critical">{f}</div>\n'
-        html += '    </div>\n'
-
-    if findings['warning']:
-        html += '    <div class="section"><h2>Warnings</h2>\n'
-        for f in findings['warning']:
-            html += f'        <div class="finding warning">{f}</div>\n'
-        html += '    </div>\n'
-
-    if findings['info']:
-        html += '    <div class="section"><h2>Informational</h2>\n'
-        for f in findings['info'][:50]:
-            html += f'        <div class="finding info">{f}</div>\n'
-        html += '    </div>\n'
-
-    html += """
-    <div class="footer">
-        Generated by OTAUD v1.0.0 — Ali AlEnezi (SiteQ8)<br>
-        https://github.com/SiteQ8/OTAUD
-    </div>
-</div>
-</body>
-</html>"""
-
-    with open(output_path, 'w') as f:
-        f.write(html)
-    print(f"[+] HTML report saved: {output_path}")
 
 
-def generate_json_report(findings, target, standard, output_path):
-    """Generate JSON report."""
-    report = {
-        "tool": "OTAUD",
-        "version": "1.0.0",
-        "target": target,
-        "standard": standard,
-        "timestamp": datetime.now().isoformat(),
-        "summary": {
-            "critical": len(findings['critical']),
-            "warning": len(findings['warning']),
-            "info": len(findings['info'])
-        },
-        "findings": findings
-    }
-    with open(output_path, 'w') as f:
-        json.dump(report, f, indent=2)
-    print(f"[+] JSON report saved: {output_path}")
+def read_log(path):
+    """The findings of a run, in the order they were written."""
+    found = []
+    with open(path, encoding="utf-8", errors="replace") as log:
+        for line in log:
+            fields = line.rstrip("\n").split("\t")
+            if len(fields) == 4 and fields[0] in LEVELS:
+                found.append(dict(zip(("level", "part", "text", "todo"), fields)))
+    return found
+
+
+def count(found):
+    return {level: sum(f["level"] == level for f in found) for level in LEVELS}
+
+
+def summary(found):
+    n = count(found)
+    return (f"{n['critical']} critical, {n['warning']} {'warning' if n['warning'] == 1 else 'warnings'} "
+            f"and {n['hand']} to check by hand")
+
+
+def parts(found):
+    """The findings under the headings of the run, the worst first."""
+    order = list(LEVELS)
+    grouped = {}
+    for f in found:
+        grouped.setdefault(f["part"], []).append(f)
+    return {part: sorted(rows, key=lambda f: order.index(f["level"])) for part, rows in grouped.items()}
+
+
+def as_html(found, target, standard, when):
+    # the text of a finding can hold what the device itself sent, so all of it is escaped
+    e = html.escape
+    asked = f" The questions to check by hand follow {e(NAMES[standard])}." if standard in NAMES else ""
+    page = [
+        "<!DOCTYPE html>", '<html lang="en">', "<head>", '<meta charset="utf-8">',
+        '<meta name="viewport" content="width=device-width, initial-scale=1">',
+        f"<title>OTAUD, {e(target)}</title>", f"<style>{STYLE}</style>", "</head>", "<body>",
+        f"<header><h1>What OTAUD found at {e(target)}</h1>",
+        f"<p>{summary(found)}, on {when.day} {when:%B %Y at %H:%M}.{asked}</p></header>", "<main>",
+    ]
+    for part, rows in parts(found).items():
+        page.append(f"<h2>{e(part)}</h2>")
+        page.append("<table><thead><tr><th>Level</th><th>Found</th><th>What to do</th></tr></thead><tbody>")
+        for f in rows:
+            page.append(f'<tr><td class="{f["level"]}">{LEVELS[f["level"]]}</td><td>{e(f["text"])}</td><td>{e(f["todo"])}</td></tr>')
+        page.append("</tbody></table>")
+    page += ["</main>", "</body>", "</html>", ""]
+    return "\n".join(page)
+
+
+NAMES = {"iec62443": "IEC 62443-3-3", "nist80082": "NIST SP 800-82", "nerccip": "NERC CIP", "iso27001": "ISO/IEC 27001",
+         "all": "all four standards"}
+
+
+def as_json(found, target, standard, when):
+    return json.dumps({"tool": "OTAUD", "target": target, "standard": standard, "time": when.isoformat(timespec="seconds"),
+                       "summary": count(found), "findings": found}, indent=2, ensure_ascii=False) + "\n"
+
+
+def as_text(found, target, standard, when):
+    lines = [f"What OTAUD found at {target}", f"{summary(found)}, on {when.day} {when:%B %Y at %H:%M}"]
+    for part, rows in parts(found).items():
+        lines += ["", part]
+        for f in rows:
+            lines.append(f"  {LEVELS[f['level']]:<12} {f['text']}")
+            if f["todo"]:
+                lines.append(f"  {'':<12} {f['todo']}")
+    return "\n".join(lines) + "\n"
 
 
 def main():
-    parser = argparse.ArgumentParser(description="OTAUD Report Generator")
-    parser.add_argument("--log", "-l", required=True, help="Path to OTAUD log file")
-    parser.add_argument("--target", "-t", default="unknown", help="Target identifier")
+    parser = argparse.ArgumentParser(description="Turns the log of an OTAUD run into a report.")
+    parser.add_argument("--log", "-l", required=True, help="the log of the run")
+    parser.add_argument("--target", "-t", default="unknown", help="the address that was checked")
     parser.add_argument("--format", "-f", choices=["html", "json", "txt"], default="html")
-    parser.add_argument("--output", "-o", required=True, help="Output file path")
-    parser.add_argument("--standard", "-s", default="iec62443")
+    parser.add_argument("--output", "-o", required=True, help="the file to write")
+    parser.add_argument("--standard", "-s", default="", help="the standard whose questions are in it")
     args = parser.parse_args()
 
-    findings = parse_log(args.log)
-    if args.format == "html":
-        generate_html_report(findings, args.target, args.standard, args.output)
-    elif args.format == "json":
-        generate_json_report(findings, args.target, args.standard, args.output)
-    else:
-        print(f"[+] Text report is generated by otaud.sh directly")
+    write = {"html": as_html, "json": as_json, "txt": as_text}[args.format]
+    found = read_log(args.log)
+    with open(args.output, "w", encoding="utf-8") as out:
+        out.write(write(found, args.target, args.standard, datetime.now()))
+    print(f"The report is in {args.output}")
 
 
 if __name__ == "__main__":

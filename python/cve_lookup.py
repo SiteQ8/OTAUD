@@ -1,193 +1,120 @@
 #!/usr/bin/env python3
-"""
-OTAUD: CVE Lookup for OT/ICS Devices
-Queries known CVE databases for vulnerabilities affecting ICS/OT equipment.
-Uses the NIST NVD API and a built-in offline database of critical ICS CVEs.
-Author: Ali AlEnezi (SiteQ8)
+"""OTAUD: looks a vendor, a product or a CVE number up.
+
+It has a short list of its own for a plant that is cut off from the internet, and asks the National Vulnerability
+Database when you add --online. The list is a start and not a complete one, and it has no fixed versions in it:
+those are in the advisory of the vendor.
 """
 
 import argparse
 import json
 import sys
-from datetime import datetime
+import urllib.parse
+import urllib.request
 
-# Offline database of critical ICS/OT CVEs (curated)
-ICS_CVE_DATABASE = [
-    {"cve": "CVE-2024-3400", "vendor": "Palo Alto", "product": "PAN-OS (OT Firewall)", "severity": "CRITICAL", "cvss": 10.0,
-     "description": "Command injection in GlobalProtect gateway — actively exploited in OT networks"},
-    {"cve": "CVE-2023-3595", "vendor": "Rockwell", "product": "ControlLogix/GuardLogix", "severity": "CRITICAL", "cvss": 9.8,
-     "description": "Remote code execution via CIP protocol — can modify controller firmware"},
-    {"cve": "CVE-2023-3596", "vendor": "Rockwell", "product": "1756-EN2/EN3 EtherNet/IP", "severity": "HIGH", "cvss": 7.5,
-     "description": "Denial of service via crafted CIP packets"},
-    {"cve": "CVE-2022-2003", "vendor": "AutomationDirect", "product": "DirectLOGIC PLCs", "severity": "CRITICAL", "cvss": 9.8,
-     "description": "Cleartext transmission of authentication credentials"},
-    {"cve": "CVE-2023-46604", "vendor": "Apache", "product": "ActiveMQ (used in SCADA)", "severity": "CRITICAL", "cvss": 10.0,
-     "description": "RCE via ClassInfo deserialization — impacts SCADA message buses"},
-    {"cve": "CVE-2022-26134", "vendor": "Atlassian", "product": "Confluence (OT wiki)", "severity": "CRITICAL", "cvss": 9.8,
-     "description": "OGNL injection RCE — found in OT documentation servers"},
-    {"cve": "CVE-2023-27350", "vendor": "PaperCut", "product": "Print Mgmt (OT printers)", "severity": "CRITICAL", "cvss": 9.8,
-     "description": "Auth bypass + RCE in print management used in OT environments"},
-    {"cve": "CVE-2020-14882", "vendor": "Oracle", "product": "WebLogic (SCADA backend)", "severity": "CRITICAL", "cvss": 9.8,
-     "description": "Unauthenticated RCE — used in SCADA web backends"},
-    {"cve": "CVE-2021-22681", "vendor": "Rockwell", "product": "Logix Controllers", "severity": "CRITICAL", "cvss": 10.0,
-     "description": "Authentication bypass via CIP — key extraction attack"},
-    {"cve": "CVE-2020-25078", "vendor": "D-Link", "product": "DCS IP Camera", "severity": "HIGH", "cvss": 7.5,
-     "description": "Admin credential disclosure — IoT camera"},
-    {"cve": "CVE-2019-18935", "vendor": "Telerik", "product": "UI (used in HMI web)", "severity": "CRITICAL", "cvss": 9.8,
-     "description": "Deserialization RCE — found in HMI web applications"},
-    {"cve": "CVE-2022-3602", "vendor": "OpenSSL", "product": "OpenSSL 3.x (OT devices)", "severity": "HIGH", "cvss": 7.5,
-     "description": "Buffer overflow in X.509 certificate verification"},
-    {"cve": "CVE-2019-13945", "vendor": "Siemens", "product": "S7-1500 CPU", "severity": "HIGH", "cvss": 6.8,
-     "description": "Protection bypass allows read access to CPU data"},
-    {"cve": "CVE-2019-6569", "vendor": "Siemens", "product": "SINEMA Remote Connect", "severity": "CRITICAL", "cvss": 9.8,
-     "description": "Auth bypass in remote access solution for OT"},
-    {"cve": "CVE-2022-22965", "vendor": "VMware/Spring", "product": "Spring Framework (SCADA)", "severity": "CRITICAL", "cvss": 9.8,
-     "description": "Spring4Shell RCE — impacts Java-based SCADA systems"},
-    {"cve": "CVE-2021-44228", "vendor": "Apache", "product": "Log4j (OT/SCADA)", "severity": "CRITICAL", "cvss": 10.0,
-     "description": "Log4Shell — widespread impact on SCADA/HMI applications"},
-    {"cve": "CVE-2020-10644", "vendor": "Inductive", "product": "Ignition Gateway", "severity": "CRITICAL", "cvss": 9.8,
-     "description": "Deserialization RCE in Ignition SCADA gateway"},
-    {"cve": "CVE-2020-12004", "vendor": "Iconics", "product": "Genesis64/Mitsubishi MC Works", "severity": "CRITICAL", "cvss": 9.8,
-     "description": "Uncontrolled deserialization in SCADA platform"},
-    {"cve": "CVE-2023-28489", "vendor": "Siemens", "product": "CP-8031/CP-8050", "severity": "CRITICAL", "cvss": 9.8,
-     "description": "Command injection in Siemens SINEC NMS component"},
-    {"cve": "CVE-2021-22779", "vendor": "Schneider", "product": "Modicon M340/M580", "severity": "CRITICAL", "cvss": 9.8,
-     "description": "Authentication bypass on Modbus/UMAS protocol"},
-    {"cve": "CVE-2018-7760", "vendor": "Schneider", "product": "Modicon Premium/Quantum", "severity": "CRITICAL", "cvss": 9.8,
-     "description": "FTP/HTTP credential bypass on legacy PLCs"},
-    {"cve": "CVE-2020-25198", "vendor": "Moxa", "product": "NPort IAW5000A Series", "severity": "CRITICAL", "cvss": 9.8,
-     "description": "OS command injection in serial-to-IP gateway"},
-    {"cve": "CVE-2022-30190", "vendor": "Microsoft", "product": "MSDT (OT workstations)", "severity": "HIGH", "cvss": 7.8,
-     "description": "Follina RCE — impacts engineering workstations"},
-    {"cve": "CVE-2023-21554", "vendor": "Microsoft", "product": "MSMQ (OT message queue)", "severity": "CRITICAL", "cvss": 9.8,
-     "description": "QueueJumper RCE in Message Queuing — used in SCADA"},
-    {"cve": "CVE-2017-0144", "vendor": "Microsoft", "product": "SMBv1 (OT workstations)", "severity": "CRITICAL", "cvss": 9.8,
-     "description": "EternalBlue — still prevalent in legacy OT systems"},
+NVD = "https://services.nvd.nist.gov/rest/json/cves/2.0"
+
+# CVE, vendor, product, CVSS base score, what it is
+KNOWN = [
+    ("CVE-2021-22681", "Rockwell Automation", "Logix controllers and Studio 5000", 10.0,
+     "The key that proves a controller is talking to its own software can be taken from the software, and used to pass for it"),
+    ("CVE-2023-3595", "Rockwell Automation", "1756-EN2 and 1756-EN3 communication modules", 9.8,
+     "A crafted CIP message runs code in the module and can stay there"),
+    ("CVE-2023-3596", "Rockwell Automation", "1756-EN4 communication modules", 7.5,
+     "A crafted CIP message stops the module"),
+    ("CVE-2019-13945", "Siemens", "S7-1200 and S7-200 SMART", 6.8,
+     "A service mode from the factory is open to anyone who can touch the device while it starts"),
+    ("CVE-2023-28489", "Siemens", "SICAM A8000 CP-8031 and CP-8050", 9.8,
+     "Commands can be run through the web server when remote operation is turned on"),
+    ("CVE-2021-22779", "Schneider Electric", "Modicon M340 and M580", 9.1,
+     "Somebody on the network can pass the sign in of the controller by imitating its software"),
+    ("CVE-2018-7760", "Schneider Electric", "Modicon M340, Premium and Quantum", 9.8,
+     "Requests to the web server of the controller pass its authorization"),
+    ("CVE-2020-12007", "ICONICS and Mitsubishi Electric", "GENESIS64 and MC Works64", 9.8,
+     "A crafted packet runs code on the server"),
+    ("CVE-2020-10644", "Inductive Automation", "Ignition 8", 7.5,
+     "The gateway takes apart data from a stranger without checking it"),
+    ("CVE-2020-12004", "Inductive Automation", "Ignition 8", 7.5,
+     "The gateway answers questions without asking who is there"),
+    ("CVE-2020-25198", "Moxa", "NPort IAW5000A-I/O", 8.8,
+     "A session of the web page can be taken over"),
+    ("CVE-2020-25078", "D-Link", "DCS-2530L and DCS-2670L cameras", 7.5,
+     "The camera gives its administrator password to anyone who asks for it"),
+    ("CVE-2017-0144", "Microsoft", "Windows with SMB version 1", 8.1,
+     "EternalBlue. Old operator stations that were never updated still have it"),
+    ("CVE-2022-30190", "Microsoft", "Windows support diagnostic tool", 7.8,
+     "Follina. An opened document runs a program"),
+    ("CVE-2023-21554", "Microsoft", "Windows message queuing, port 1801", 9.8,
+     "A crafted packet runs code on the server"),
+    ("CVE-2021-44228", "Apache", "Log4j 2, inside many Java servers", 10.0,
+     "Log4Shell. A line of text that gets logged runs code"),
+    ("CVE-2023-46604", "Apache", "ActiveMQ", 9.8,
+     "A crafted message runs code on the broker"),
+    ("CVE-2022-22965", "VMware", "Spring Framework, inside Java servers", 9.8,
+     "Spring4Shell. A crafted request runs code"),
 ]
 
 
-def search_cves(query, severity_filter=None):
-    """Search the offline CVE database."""
-    query_lower = query.lower()
-    results = []
-
-    for cve in ICS_CVE_DATABASE:
-        searchable = f"{cve['vendor']} {cve['product']} {cve['description']} {cve['cve']}".lower()
-        if query_lower in searchable:
-            if severity_filter and cve['severity'] != severity_filter.upper():
-                continue
-            results.append(cve)
-
-    return sorted(results, key=lambda x: x['cvss'], reverse=True)
+def severity(score):
+    return "critical" if score >= 9 else "high" if score >= 7 else "medium" if score >= 4 else "low"
 
 
-def try_nvd_api(query, api_key=None):
-    """Attempt to query NIST NVD API (requires network access)."""
-    try:
-        import urllib.request
-        import urllib.parse
-
-        base_url = "https://services.nvd.nist.gov/rest/json/cves/2.0"
-        params = urllib.parse.urlencode({
-            'keywordSearch': query,
-            'resultsPerPage': 10
-        })
-        url = f"{base_url}?{params}"
-
-        headers = {'User-Agent': 'OTAUD/1.0'}
-        if api_key:
-            headers['apiKey'] = api_key
-
-        req = urllib.request.Request(url, headers=headers)
-        resp = urllib.request.urlopen(req, timeout=10)
-        data = json.loads(resp.read().decode())
-
-        results = []
-        for vuln in data.get('vulnerabilities', []):
-            cve_data = vuln.get('cve', {})
-            cve_id = cve_data.get('id', 'Unknown')
-            descriptions = cve_data.get('descriptions', [])
-            desc = next((d['value'] for d in descriptions if d['lang'] == 'en'), 'No description')
-
-            metrics = cve_data.get('metrics', {})
-            cvss = 0.0
-            for key in ['cvssMetricV31', 'cvssMetricV30', 'cvssMetricV2']:
-                if key in metrics and metrics[key]:
-                    cvss = metrics[key][0].get('cvssData', {}).get('baseScore', 0.0)
-                    break
-
-            severity = "CRITICAL" if cvss >= 9.0 else "HIGH" if cvss >= 7.0 else "MEDIUM" if cvss >= 4.0 else "LOW"
-            results.append({
-                "cve": cve_id,
-                "vendor": query,
-                "product": "",
-                "severity": severity,
-                "cvss": cvss,
-                "description": desc[:200]
-            })
-        return results
-    except Exception as e:
-        print(f"  [~] NVD API unavailable ({e}), using offline database")
-        return None
+def entry(cve, vendor, product, score, text):
+    return {"cve": cve, "vendor": vendor, "product": product, "cvss": score, "severity": severity(score), "description": text}
 
 
-def display_results(results, query):
-    """Display CVE search results."""
-    print("\n" + "=" * 70)
-    print(f"  CVE SEARCH RESULTS — Query: '{query}'")
-    print(f"  Date: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
-    print(f"  Results: {len(results)}")
-    print("=" * 70)
+def search(query):
+    words = query.lower().split()
+    found = [entry(*row) for row in KNOWN if all(w in " ".join(map(str, row)).lower() for w in words)]
+    return sorted(found, key=lambda c: -c["cvss"])
 
-    if not results:
-        print("  No matching CVEs found in database.")
-        print("  Try broader search terms or check NVD directly:")
-        print("  https://nvd.nist.gov/vuln/search")
-        return
 
-    for cve in results:
-        sev = cve['severity']
-        icon = {"CRITICAL": "🔴", "HIGH": "🟠", "MEDIUM": "🟡", "LOW": "🟢"}.get(sev, "⚪")
-        print(f"\n  {icon} {cve['cve']} (CVSS: {cve['cvss']}) [{sev}]")
-        print(f"     Vendor: {cve['vendor']} | Product: {cve['product']}")
-        print(f"     {cve['description']}")
-
-    print("\n" + "-" * 70)
-    print("  REMEDIATION GUIDANCE:")
-    print("  • Check vendor advisories for patches/mitigations")
-    print("  • Apply compensating controls (network segmentation, monitoring)")
-    print("  • Report to ICS-CERT if actively exploited")
-    print("  • Reference: https://www.cisa.gov/known-exploited-vulnerabilities")
-    print("=" * 70)
+def ask_nvd(query, key=None):
+    """Ten answers of the National Vulnerability Database. The query leaves your network."""
+    url = NVD + "?" + urllib.parse.urlencode({"keywordSearch": query, "resultsPerPage": 10})
+    request = urllib.request.Request(url, headers={"User-Agent": "OTAUD", **({"apiKey": key} if key else {})})
+    with urllib.request.urlopen(request, timeout=15) as answer:
+        data = json.load(answer)
+    found = []
+    for item in data.get("vulnerabilities", []):
+        cve = item["cve"]
+        text = next((d["value"] for d in cve.get("descriptions", []) if d["lang"] == "en"), "")
+        metrics = cve.get("metrics", {})
+        score = next((metrics[m][0]["cvssData"]["baseScore"]
+                      for m in ("cvssMetricV31", "cvssMetricV30", "cvssMetricV2") if metrics.get(m)), 0)
+        found.append(entry(cve["id"], "", "", score, text[:300]))
+    return found
 
 
 def main():
-    parser = argparse.ArgumentParser(description="OTAUD CVE Lookup for OT/ICS")
-    parser.add_argument("--query", "-q", required=True, help="Search query (vendor, product, CVE ID)")
-    parser.add_argument("--severity", "-s", choices=["CRITICAL", "HIGH", "MEDIUM", "LOW"])
-    parser.add_argument("--online", action="store_true", help="Also query NVD API")
-    parser.add_argument("--api-key", help="NVD API key for higher rate limits")
+    parser = argparse.ArgumentParser(description="Looks a vendor, a product or a CVE number up.")
+    parser.add_argument("--query", "-q", required=True, help="a vendor, a product or a CVE number")
+    parser.add_argument("--severity", "-s", type=str.lower, choices=["critical", "high", "medium", "low"])
+    parser.add_argument("--online", action="store_true", help="also ask the National Vulnerability Database")
+    parser.add_argument("--api-key", help="your NVD key, for more questions in less time")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
 
-    # Search offline database
-    results = search_cves(args.query, args.severity)
-
-    # Optionally query NVD
+    found = search(args.query)
     if args.online:
-        print("[*] Querying NIST NVD API...")
-        nvd_results = try_nvd_api(args.query, args.api_key)
-        if nvd_results:
-            # Merge, avoiding duplicates
-            existing_ids = {r['cve'] for r in results}
-            for nr in nvd_results:
-                if nr['cve'] not in existing_ids:
-                    results.append(nr)
+        try:
+            known = {c["cve"] for c in found}
+            found += [c for c in ask_nvd(args.query, args.api_key) if c["cve"] not in known]
+        except (OSError, ValueError, KeyError) as problem:
+            print(f"The database did not answer: {problem}", file=sys.stderr)
+    if args.severity:
+        found = [c for c in found if c["severity"] == args.severity]
 
     if args.json:
-        print(json.dumps(results, indent=2))
-    else:
-        display_results(results, args.query)
+        print(json.dumps(found, indent=2, ensure_ascii=False))
+        return
+    if not found:
+        print("Nothing in the list." + ("" if args.online else " Add --online to ask the National Vulnerability Database."))
+        return
+    for c in found:
+        who = f"{c['vendor']}, {c['product']}" if c["vendor"] else ""
+        print(f"\n{c['cve']}  {c['cvss']}, {c['severity']}  {who}\n  {c['description']}")
+    print("\nThe version that is fixed is in the advisory of the vendor.")
 
 
 if __name__ == "__main__":

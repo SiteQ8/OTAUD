@@ -1,0 +1,3 @@
+#!/bin/sh
+echo "snmpwalk $*" >> "${STAND_IN_CALLS:-/dev/null}"
+case "$*" in *"-c public "*) echo "SNMPv2-MIB::sysDescr.0 = STRING: Pump controller, firmware 2.1.0" ;; esac

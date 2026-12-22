@@ -1,311 +1,148 @@
 #!/usr/bin/env bash
-# ═══════════════════════════════════════════════════════════════
-# OTAUD Module: Configuration Auditor
-# Checks for misconfigurations, weak settings, default creds
-# ═══════════════════════════════════════════════════════════════
+# Web pages, SNMP, Telnet, SSH, FTP, time, DNS and TLS.
 
 run_config_audit() {
-    local target="${1:?Usage: run_config_audit <target>}"
-    log INFO "Configuration Audit — Target: $target"
-
-    check_default_credentials "$target"
-    check_web_interfaces "$target"
-    check_snmp "$target"
-    check_telnet_ssh "$target"
-    check_ftp "$target"
-    check_ntp "$target"
-    check_dns "$target"
-    check_tls_config "$target"
-
-    log INFO "Configuration audit module completed."
+    local target="$1"
+    part "Settings and old services"
+    web_pages "$target"
+    shipped_passwords "$target"
+    snmp "$target"
+    remote_shells "$target"
+    ftp "$target"
+    clock "$target"
+    dns "$target"
+    tls "$target"
 }
 
-# ── Default Credentials Check ─────────────────────────────────
-
-check_default_credentials() {
-    local target="$1"
-    echo -e "  ${CYAN}[Default Creds]${NC} Checking common OT default credentials"
-
-    # Common OT default credential pairs (vendor:user:pass:port)
-    local creds=(
-        "Siemens_S7:admin:admin:80"
-        "Siemens_WinCC:administrator::80"
-        "Schneider_M340:USER:USER:80"
-        "Schneider_Quantum:USER:USER:80"
-        "ABB_AC500:admin:admin:80"
-        "Rockwell_EWS:admin:1234:80"
-        "Moxa_Serial:admin::80"
-        "Moxa_Switch:admin::80"
-        "Advantech_WebAccess:admin::80"
-        "GE_CIMPLICITY:admin:admin:80"
-        "Honeywell_Experion:MANAGER:MANAGER:80"
-        "Yokogawa_Centum:CENTUM:CENTUM:80"
-        "Phoenix_Contact:admin:admin:80"
-        "WAGO:admin:wago:80"
-        "HMS_Anybus:admin:admin:80"
-        "Telnet_default:admin:admin:23"
-        "Telnet_default:root:root:23"
-        "Telnet_default:user:user:23"
-    )
-
-    for entry in "${creds[@]}"; do
-        IFS=':' read -r vendor user pass port <<< "$entry"
-        if (echo >/dev/tcp/"$target"/"$port" 2>/dev/null); then
-            if [[ $port -eq 80 ]] || [[ $port -eq 443 ]] || [[ $port -eq 8080 ]]; then
-                local http_code
-                http_code=$(curl -sk -o /dev/null -w "%{http_code}" \
-                    --max-time 5 \
-                    -u "${user}:${pass}" \
-                    "http://${target}:${port}/" 2>/dev/null || echo "000")
-                if [[ "$http_code" == "200" ]] || [[ "$http_code" == "302" ]]; then
-                    log CRIT "  ├─ ${vendor}: Default creds ${user}:${pass} ACCEPTED on port $port!"
-                fi
-            elif [[ $port -eq 23 ]]; then
-                log WARN "  ├─ ${vendor}: Telnet open — manual check needed for ${user}:${pass}"
-            fi
-        fi
-    done
-}
-
-# ── Web Interface Checks ─────────────────────────────────────
-
-check_web_interfaces() {
-    local target="$1"
-    echo -e "  ${CYAN}[Web Interfaces]${NC} Checking HMI/SCADA web panels"
-
-    local web_ports=(80 443 8080 8443 8888 9090 4443 8000 3000)
-    for port in "${web_ports[@]}"; do
-        if (echo >/dev/tcp/"$target"/"$port" 2>/dev/null); then
-            log WARN "  ├─ Web interface found on port $port"
-
-            # Check for missing security headers
-            local headers
-            headers=$(curl -skI --max-time 5 "http://${target}:${port}/" 2>/dev/null || true)
-
-            if [[ -n "$headers" ]]; then
-                local server
-                server=$(echo "$headers" | grep -i "^Server:" | head -1)
-                [[ -n "$server" ]] && log INFO "  │  Server: $server"
-
-                # Security headers check
-                local missing_headers=()
-                echo "$headers" | grep -qi "X-Frame-Options" || missing_headers+=("X-Frame-Options")
-                echo "$headers" | grep -qi "Content-Security-Policy" || missing_headers+=("Content-Security-Policy")
-                echo "$headers" | grep -qi "X-Content-Type-Options" || missing_headers+=("X-Content-Type-Options")
-                echo "$headers" | grep -qi "Strict-Transport-Security" || missing_headers+=("HSTS")
-                echo "$headers" | grep -qi "X-XSS-Protection" || missing_headers+=("X-XSS-Protection")
-
-                if [[ ${#missing_headers[@]} -gt 0 ]]; then
-                    log WARN "  │  Missing security headers: ${missing_headers[*]}"
-                fi
-
-                # Check for directory listing
-                local body
-                body=$(curl -sk --max-time 5 "http://${target}:${port}/" 2>/dev/null | head -50 || true)
-                if echo "$body" | grep -qi "Index of /\|directory listing\|parent directory"; then
-                    log CRIT "  │  Directory listing ENABLED — information disclosure risk"
-                fi
-            fi
-        fi
-    done
-}
-
-# ── SNMP Check ────────────────────────────────────────────────
-
-check_snmp() {
-    local target="$1"
-    echo -e "  ${CYAN}[SNMP]${NC} Checking SNMP configuration"
-
-    if command -v snmpwalk &>/dev/null; then
-        # Test default community strings
-        local communities=("public" "private" "admin" "manager" "snmp" "monitor" "community")
-        for comm in "${communities[@]}"; do
-            local result
-            result=$(timeout 5 snmpwalk -v2c -c "$comm" "$target" 1.3.6.1.2.1.1.1 2>/dev/null | head -1 || true)
-            if [[ -n "$result" ]]; then
-                log CRIT "  ├─ SNMP community '$comm' is ACCESSIBLE on $target"
-                log INFO "  │  SysDescr: $result"
-            fi
+web_pages() {
+    local target="$1" port name missing server
+    for port in 80 443 8080 8443 8888 9090 4443 8000 3000; do
+        port_open "$target" "$port" || continue
+        fetch "$target" "$port"
+        [[ -n "$HEAD" ]] || continue
+        server="$(header Server)"
+        finding info "A web page answers on port $port, from ${server:-a server that does not give its name}"
+        missing=()
+        for name in X-Frame-Options Content-Security-Policy X-Content-Type-Options; do
+            grep -qi "^$name:" <<< "$HEAD" || missing+=("$name")
         done
-
-        # Check for SNMPv3
-        local v3_test
-        v3_test=$(timeout 5 snmpwalk -v3 -l noAuthNoPriv -u "" "$target" 1.3.6.1.2.1.1.1 2>/dev/null || true)
-        if [[ -n "$v3_test" ]]; then
-            log WARN "  ├─ SNMPv3 with noAuthNoPriv allowed — upgrade to authPriv"
+        if [[ "$(address "$target" "$port")" == https* ]]; then
+            grep -qi '^Strict-Transport-Security:' <<< "$HEAD" || missing+=(Strict-Transport-Security)
         fi
-    else
-        # Fallback: check if SNMP port is open
-        if command -v nmap &>/dev/null; then
-            nmap -sU -p 161 "$target" 2>/dev/null | grep -q "open" && \
-                log WARN "  ├─ SNMP port 161/UDP is open (install snmp tools for deeper check)"
+        if [[ ${#missing[@]} -gt 0 ]]; then
+            finding warning "The page on port $port does not send: $(listed "${missing[@]}")" \
+                "Set them on the device, or on a proxy in front of it."
         fi
-    fi
-
-    echo -e "  ${RED}[!] RECOMMENDATIONS:${NC}"
-    echo -e "      • Disable SNMPv1/v2c, use SNMPv3 with authPriv"
-    echo -e "      • Change all default community strings"
-    echo -e "      • Restrict SNMP access via ACLs"
-}
-
-# ── Telnet / SSH Check ────────────────────────────────────────
-
-check_telnet_ssh() {
-    local target="$1"
-    echo -e "  ${CYAN}[Remote Access]${NC} Checking Telnet & SSH"
-
-    # Telnet
-    if (echo >/dev/tcp/"$target"/23 2>/dev/null); then
-        log CRIT "  ├─ Telnet (port 23) is OPEN — unencrypted remote access!"
-        echo -e "  ${RED}[!] Disable Telnet immediately. Use SSH instead.${NC}"
-    fi
-
-    # SSH
-    if (echo >/dev/tcp/"$target"/22 2>/dev/null); then
-        log INFO "  ├─ SSH (port 22) is open"
-
-        if command -v ssh &>/dev/null; then
-            local ssh_banner
-            ssh_banner=$(timeout 3 bash -c "echo '' | nc -w 2 $target 22" 2>/dev/null | head -1 || true)
-            if [[ -n "$ssh_banner" ]]; then
-                log INFO "  │  SSH Banner: $ssh_banner"
-
-                # Check for old SSH versions
-                if echo "$ssh_banner" | grep -qE "SSH-1\.|dropbear_0\.[0-4]|OpenSSH_[1-6]\."; then
-                    log CRIT "  │  OUTDATED SSH version detected — upgrade immediately"
-                fi
-            fi
-        fi
-    fi
-}
-
-# ── FTP Check ─────────────────────────────────────────────────
-
-check_ftp() {
-    local target="$1"
-    echo -e "  ${CYAN}[FTP]${NC} Checking FTP configuration"
-
-    if (echo >/dev/tcp/"$target"/21 2>/dev/null); then
-        log WARN "  ├─ FTP (port 21) is OPEN"
-
-        # Check anonymous login
-        local ftp_resp
-        ftp_resp=$(timeout 5 bash -c "
-            exec 3<>/dev/tcp/$target/21
-            read -r banner <&3
-            echo 'USER anonymous' >&3
-            read -r resp1 <&3
-            echo 'PASS anonymous@' >&3
-            read -r resp2 <&3
-            echo \"\$resp2\"
-            exec 3>&-
-        " 2>/dev/null || true)
-
-        if echo "$ftp_resp" | grep -q "^230"; then
-            log CRIT "  ├─ Anonymous FTP login ACCEPTED!"
-        fi
-
-        echo -e "  ${RED}[!] RECOMMENDATIONS:${NC}"
-        echo -e "      • Replace FTP with SFTP/SCP"
-        echo -e "      • Disable anonymous access"
-        echo -e "      • If FTP required, enforce FTPS (TLS)"
-    fi
-}
-
-# ── NTP Check ─────────────────────────────────────────────────
-
-check_ntp() {
-    local target="$1"
-    echo -e "  ${CYAN}[NTP]${NC} Checking time synchronization"
-
-    if command -v ntpdate &>/dev/null; then
-        local ntp_resp
-        ntp_resp=$(timeout 5 ntpdate -q "$target" 2>/dev/null || true)
-        if [[ -n "$ntp_resp" ]]; then
-            log INFO "  ├─ NTP responding on $target"
-            local offset
-            offset=$(echo "$ntp_resp" | grep "offset" | awk '{print $(NF-1)}')
-            if [[ -n "$offset" ]]; then
-                local abs_offset
-                abs_offset=$(echo "$offset" | tr -d '-')
-                if (( $(echo "$abs_offset > 1.0" | bc -l 2>/dev/null || echo 0) )); then
-                    log WARN "  ├─ Time offset > 1s ($offset sec) — may affect log correlation"
-                fi
-            fi
-        fi
-    fi
-}
-
-# ── DNS Check ─────────────────────────────────────────────────
-
-check_dns() {
-    local target="$1"
-    echo -e "  ${CYAN}[DNS]${NC} Checking DNS configuration"
-
-    if (echo >/dev/tcp/"$target"/53 2>/dev/null); then
-        log WARN "  ├─ DNS (port 53) is open on $target"
-
-        if command -v dig &>/dev/null; then
-            # Check for zone transfer
-            local axfr
-            axfr=$(dig @"$target" AXFR 2>/dev/null | head -5 || true)
-            if echo "$axfr" | grep -qv "Transfer failed\|REFUSED\|SERVFAIL"; then
-                log CRIT "  ├─ DNS zone transfer MAY be allowed — investigate"
-            fi
-
-            # Check for open recursion
-            local recursion
-            recursion=$(dig @"$target" google.com +short 2>/dev/null || true)
-            if [[ -n "$recursion" ]]; then
-                log WARN "  ├─ Open DNS recursion detected"
-            fi
-        fi
-    fi
-}
-
-# ── TLS Configuration ────────────────────────────────────────
-
-check_tls_config() {
-    local target="$1"
-    echo -e "  ${CYAN}[TLS/SSL]${NC} Checking encryption configuration"
-
-    local tls_ports=(443 8443 4443 993 995 636)
-    for port in "${tls_ports[@]}"; do
-        if (echo >/dev/tcp/"$target"/"$port" 2>/dev/null); then
-            log INFO "  ├─ TLS service on port $port"
-
-            if command -v openssl &>/dev/null; then
-                local cert_info
-                cert_info=$(echo | timeout 5 openssl s_client -connect "$target:$port" 2>/dev/null)
-
-                # Check certificate expiry
-                local expiry
-                expiry=$(echo "$cert_info" | openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2)
-                if [[ -n "$expiry" ]]; then
-                    local exp_epoch now_epoch
-                    exp_epoch=$(date -d "$expiry" +%s 2>/dev/null || echo 0)
-                    now_epoch=$(date +%s)
-                    if [[ $exp_epoch -lt $now_epoch ]]; then
-                        log CRIT "  │  Certificate EXPIRED: $expiry"
-                    elif [[ $((exp_epoch - now_epoch)) -lt 2592000 ]]; then
-                        log WARN "  │  Certificate expiring soon: $expiry"
-                    fi
-                fi
-
-                # Check for weak protocols
-                for proto in ssl2 ssl3 tls1; do
-                    local weak_test
-                    weak_test=$(echo | timeout 3 openssl s_client -connect "$target:$port" -"$proto" 2>&1 || true)
-                    if echo "$weak_test" | grep -q "CONNECTED" && ! echo "$weak_test" | grep -q "alert\|error"; then
-                        log CRIT "  │  WEAK protocol supported: $proto"
-                    fi
-                done
-
-                # Check for self-signed
-                if echo "$cert_info" | grep -q "self-signed\|verify error:num=18"; then
-                    log WARN "  │  Self-signed certificate detected"
-                fi
-            fi
+        if grep -qi 'index of /\|directory listing' <<< "$PAGE"; then
+            finding critical "The page on port $port lists its files" "Turn the listing off."
         fi
     done
+}
+
+# Tried only with --passwords, and only when the page asks for a name and a password.
+shipped_passwords() {
+    local target="$1" pair
+    local known=("admin:admin" "admin:" "admin:1234" "admin:wago" "administrator:" "USER:USER" "MANAGER:MANAGER" "CENTUM:CENTUM")
+    port_open "$target" 80 || return 0
+    if [[ "$(status "http://$target:80/")" != 401 ]]; then return 0; fi
+    if [[ $PASSWORDS -eq 0 ]]; then
+        finding hand "The page on port 80 asks for a password" \
+            "Check that it is not the one the device was shipped with. The option --passwords tries ${#known[@]} well known ones."
+        return
+    fi
+    for pair in "${known[@]}"; do
+        case "$(status "http://$target:80/" -u "$pair")" in
+            200|302) finding critical "The page on port 80 lets ${pair%%:*} in with a well known password" \
+                         "Change it now, and keep the new one in a safe place."
+                     return ;;
+        esac
+        sleep 1
+    done
+    finding info "The page on port 80 refused ${#known[@]} well known passwords"
+}
+
+snmp() {
+    local target="$1" name answer
+    if ! have snmpwalk; then
+        udp_open "$target" 161 && finding warning "SNMP answers on port 161" "Use version 3 with authPriv, and turn versions 1 and 2c off."
+        return 0
+    fi
+    for name in public private admin manager snmp monitor community; do
+        answer="$(timeout 5 snmpwalk -v2c -c "$name" "$target" 1.3.6.1.2.1.1.1 2> /dev/null | head -1 | sed 's/.*STRING: //' | clean)"
+        [[ -n "$answer" ]] && finding critical "SNMP answers to the community name $name: $answer" \
+            "Use version 3 with authPriv, turn versions 1 and 2c off, and let only the monitoring server ask."
+    done
+    return 0
+}
+
+remote_shells() {
+    local target="$1" text
+    if port_open "$target" 23 && once 23; then
+        finding critical "Telnet answers on port 23. Its passwords cross the network as plain text." "Turn it off and use SSH."
+    fi
+    if port_open "$target" 22; then
+        text="$(greeting "$target" 22)"
+        if grep -Eq 'SSH-1\.[0-8]|OpenSSH_[1-6]\.|dropbear_0\.[0-4]' <<< "$text"; then
+            once "old OpenSSH" && finding warning "SSH on port 22 is an old version: $text" "Ask the vendor of the device for an update."
+        else
+            finding info "SSH answers on port 22: $text"
+        fi
+    fi
+}
+
+ftp() {
+    local target="$1" answer
+    port_open "$target" 21 || return 0
+    # shellcheck disable=SC2016
+    answer="$(timeout 5 bash -c 'exec 3<> "/dev/tcp/$0/21"; read -r _ <&3; printf "USER anonymous\r\n" >&3; read -r _ <&3
+        printf "PASS anonymous@\r\n" >&3; read -r line <&3; printf "%s" "$line"' "$target" 2> /dev/null)"
+    if [[ "$answer" == 230* ]]; then
+        finding critical "FTP lets anyone in without a password" "Turn anonymous access off, or FTP itself."
+    else
+        finding warning "FTP answers on port 21. Its passwords cross the network as plain text." "Use SFTP."
+    fi
+}
+
+clock() {
+    local target="$1" offset
+    have ntpdate || return 0
+    offset="$(timeout 5 ntpdate -q "$target" 2> /dev/null | sed -n 's/.*offset \([-+0-9.]*\).*/\1/p' | tail -1)"
+    if [[ -n "$offset" ]] && awk -v o="$offset" 'BEGIN { exit !(o > 1 || o < -1) }'; then
+        finding warning "Its clock is $offset seconds away from this machine" \
+            "Give the plant one source of time, or the logs of an incident will not line up."
+    fi
+}
+
+dns() {
+    local target="$1"
+    port_open "$target" 53 && have dig || return 0
+    if [[ -n "$(dig "@$target" example.com +short +time=3 +tries=1 2> /dev/null | grep -v '^;')" ]]; then
+        finding warning "It answers DNS questions about names outside the plant" "Let it answer only for the plant, and only to the plant."
+    fi
+}
+
+tls() {
+    local target="$1" port text until left version
+    have openssl || return 0
+    for port in 443 8443 4443 993 995 636; do
+        port_open "$target" "$port" || continue
+        text="$(timeout 5 openssl s_client -connect "$target:$port" < /dev/null 2>&1)"
+        until="$(openssl x509 -noout -enddate <<< "$text" 2> /dev/null | cut -d= -f2)"
+        if [[ -n "$until" ]]; then
+            left=$((($(date -d "$until" +%s 2> /dev/null || echo 0) - $(date +%s)) / 86400))
+            if [[ $left -lt 0 ]]; then
+                finding critical "The certificate on port $port ended on $until" "Renew it."
+            elif [[ $left -lt 30 ]]; then
+                finding warning "The certificate on port $port ends in $left days" "Renew it."
+            fi
+        fi
+        grep -qi 'self-signed\|self signed' <<< "$text" &&
+            finding warning "The device signed its own certificate on port $port" "Give it one from the certificate authority of the plant."
+        for version in "ssl3 SSL 3.0" "tls1 TLS 1.0" "tls1_1 TLS 1.1"; do
+            text="$(timeout 3 openssl s_client -connect "$target:$port" "-${version%% *}" < /dev/null 2>&1)"
+            grep -q 'Cipher is [A-Z]' <<< "$text" &&
+                finding critical "Port $port still accepts ${version#* }" "Allow TLS 1.2 and later only."
+        done
+    done
+    return 0
 }

@@ -1,317 +1,116 @@
 #!/usr/bin/env bash
-# ═══════════════════════════════════════════════════════════════
-# OTAUD Module: Compliance Checker
-# Validates OT environment against ICS security standards
-# Supports: IEC 62443, NIST SP 800-82, NERC CIP, ISO 27001
-# ═══════════════════════════════════════════════════════════════
+# Six measurements, and what a standard asks you to check by hand.
+# The measurements say something about one device. They do not say that a plant complies with anything.
 
 run_compliance() {
-    local target="${1:?Usage: run_compliance <target> [standard]}"
-    local standard="${2:-$COMPLIANCE_STD}"
-    log INFO "Compliance Check — Target: $target | Standard: $standard"
-
-    # Run baseline technical checks
-    run_baseline_checks "$target"
-
-    # Standard-specific checks
-    case "$standard" in
-        iec62443)    check_iec62443 "$target" ;;
-        nist80082)   check_nist_80082 "$target" ;;
-        nerccip)     check_nerc_cip "$target" ;;
-        iso27001)    check_iso27001 "$target" ;;
-        all)
-            check_iec62443 "$target"
-            check_nist_80082 "$target"
-            check_nerc_cip "$target"
-            check_iso27001 "$target"
-            ;;
-        *)
-            log ERROR "Unknown standard: $standard"
-            log INFO "Supported: iec62443, nist80082, nerccip, iso27001, all"
-            ;;
+    local target="$1"
+    measurements "$target"
+    case "$STANDARD" in
+        iec62443)  iec62443 ;;
+        nist80082) nist80082 ;;
+        nerccip)   nerccip ;;
+        iso27001)  iso27001 ;;
+        all)       iec62443; nist80082; nerccip; iso27001 ;;
     esac
-
-    log INFO "Compliance check completed."
 }
 
-# ── Baseline Technical Checks ─────────────────────────────────
+measurements() {
+    local target="$1" passed=0 asked=0 port name open=() missing=0
+    part "Six measurements"
 
-run_baseline_checks() {
-    local target="$1"
-    echo -e "  ${CYAN}[Baseline]${NC} Running baseline technical compliance checks"
+    port_open "$target" 443 || port_open "$target" 8443 || ! { port_open "$target" 80 || port_open "$target" 8080; }
+    measured $? "It has no web page in plain HTTP alone" "Its web page is there only in plain HTTP"
+    ! port_open "$target" 23
+    measured $? "Telnet is off" "Telnet is on"
+    ! port_open "$target" 21
+    measured $? "FTP is off" "FTP is on"
 
-    local score=0
-    local total=0
-    local findings=()
-
-    # 1. Encryption in transit
-    ((total++))
-    if (echo >/dev/tcp/"$target"/443 2>/dev/null) || (echo >/dev/tcp/"$target"/8443 2>/dev/null); then
-        ((score++))
-        log INFO "  ├─ [PASS] HTTPS/TLS endpoint available"
-    else
-        findings+=("No TLS endpoint detected — data in transit may be unencrypted")
-        log WARN "  ├─ [FAIL] No HTTPS/TLS endpoint found"
+    if have snmpwalk; then
+        [[ -z "$(timeout 3 snmpwalk -v2c -c public "$target" 1.3.6.1.2.1.1.1 2> /dev/null | head -1)" ]]
+        measured $? "SNMP does not answer to the name public" "SNMP answers to the name public"
     fi
 
-    # 2. No Telnet
-    ((total++))
-    if ! (echo >/dev/tcp/"$target"/23 2>/dev/null); then
-        ((score++))
-        log INFO "  ├─ [PASS] Telnet disabled"
-    else
-        findings+=("Telnet (port 23) is open — unencrypted remote access")
-        log CRIT "  ├─ [FAIL] Telnet is enabled"
-    fi
+    for port in 102 502 9600 20000 44818; do port_open "$target" "$port" && open+=("$port"); done
+    [[ ${#open[@]} -eq 0 ]]
+    measured $? "No industrial protocol answers from here" "Industrial protocols answer from here, on port $(listed "${open[@]}")"
 
-    # 3. No FTP
-    ((total++))
-    if ! (echo >/dev/tcp/"$target"/21 2>/dev/null); then
-        ((score++))
-        log INFO "  ├─ [PASS] FTP disabled"
-    else
-        findings+=("FTP (port 21) is open — unencrypted file transfer")
-        log WARN "  ├─ [FAIL] FTP is enabled"
-    fi
-
-    # 4. SSH available (as secure alternative)
-    ((total++))
-    if (echo >/dev/tcp/"$target"/22 2>/dev/null); then
-        ((score++))
-        log INFO "  ├─ [PASS] SSH available for secure remote access"
-    else
-        log INFO "  ├─ [INFO] SSH not detected (may not be applicable)"
-    fi
-
-    # 5. SNMP default community
-    ((total++))
-    if command -v snmpwalk &>/dev/null; then
-        local snmp_pub
-        snmp_pub=$(timeout 3 snmpwalk -v2c -c public "$target" 1.3.6.1.2.1.1.1 2>/dev/null | head -1 || true)
-        if [[ -z "$snmp_pub" ]]; then
-            ((score++))
-            log INFO "  ├─ [PASS] SNMP 'public' community not accessible"
-        else
-            findings+=("SNMP default community 'public' is accessible")
-            log CRIT "  ├─ [FAIL] SNMP 'public' community string works"
-        fi
-    else
-        log INFO "  ├─ [SKIP] snmpwalk not available"
-    fi
-
-    # 6. No exposed industrial protocols without auth
-    ((total++))
-    local exposed_proto=0
-    for port in 502 20000 102 44818 9600; do
-        (echo >/dev/tcp/"$target"/"$port" 2>/dev/null) && ((exposed_proto++))
+    for port in 443 80; do
+        port_open "$target" "$port" || continue
+        fetch "$target" "$port"
+        for name in X-Frame-Options Content-Security-Policy X-Content-Type-Options; do
+            grep -qi "^$name:" <<< "$HEAD" || missing=$((missing + 1))
+        done
+        [[ $missing -eq 0 ]]
+        measured $? "Its page sends the security headers" "Its page leaves out $missing of 3 security headers"
+        break
     done
-    if [[ $exposed_proto -eq 0 ]]; then
-        ((score++))
-        log INFO "  ├─ [PASS] No unauthenticated industrial protocols exposed"
-    else
-        findings+=("$exposed_proto industrial protocol ports open without authentication")
-        log WARN "  ├─ [FAIL] $exposed_proto industrial protocol(s) exposed"
-    fi
 
-    # 7. Web security headers
-    ((total++))
-    if (echo >/dev/tcp/"$target"/80 2>/dev/null) || (echo >/dev/tcp/"$target"/443 2>/dev/null); then
-        local port=80
-        (echo >/dev/tcp/"$target"/443 2>/dev/null) && port=443
-        local headers
-        headers=$(curl -skI --max-time 5 "http://${target}:${port}/" 2>/dev/null || true)
-        local missing=0
-        echo "$headers" | grep -qi "X-Frame-Options" || ((missing++))
-        echo "$headers" | grep -qi "Content-Security-Policy" || ((missing++))
-        echo "$headers" | grep -qi "X-Content-Type-Options" || ((missing++))
-        if [[ $missing -eq 0 ]]; then
-            ((score++))
-            log INFO "  ├─ [PASS] Security headers present"
-        else
-            findings+=("$missing security headers missing on web interface")
-            log WARN "  ├─ [FAIL] $missing security headers missing"
-        fi
-    else
-        log INFO "  ├─ [SKIP] No web interface for header check"
-    fi
-
-    # Score Summary
-    separator
-    local pct=0
-    [[ $total -gt 0 ]] && pct=$((score * 100 / total))
-    echo -e "  ${BOLD}Baseline Score: ${score}/${total} (${pct}%)${NC}"
-    if [[ $pct -ge 80 ]]; then
-        echo -e "  ${GREEN}Rating: GOOD${NC}"
-    elif [[ $pct -ge 50 ]]; then
-        echo -e "  ${YELLOW}Rating: NEEDS IMPROVEMENT${NC}"
-    else
-        echo -e "  ${RED}Rating: CRITICAL — immediate action required${NC}"
-    fi
-    separator
+    finding info "$passed of $asked measurements passed. They describe this one device and no more."
 }
 
-# ── IEC 62443 ─────────────────────────────────────────────────
-
-check_iec62443() {
-    local target="$1"
-    echo -e "\n  ${MAGENTA}[IEC 62443]${NC} Industrial Automation & Control Systems Security"
-
-    echo -e "  ${BOLD}Checking Security Levels (SL) requirements:${NC}"
-
-    # FR 1: Identification and Authentication
-    echo -e "  ${CYAN}FR 1: Identification & Authentication${NC}"
-    log INFO "  ├─ SR 1.1: Human user identification"
-    if (echo >/dev/tcp/"$target"/80 2>/dev/null); then
-        local login_page
-        login_page=$(curl -sk --max-time 5 "http://${target}/" 2>/dev/null | head -100 || true)
-        if echo "$login_page" | grep -qi "login\|password\|authenticate\|sign.in"; then
-            log INFO "  │  Login page detected — verify strong password policy"
-        else
-            log WARN "  │  No login page detected — check authentication requirements"
-        fi
-    fi
-
-    # FR 2: Use Control
-    echo -e "  ${CYAN}FR 2: Use Control${NC}"
-    log INFO "  ├─ SR 2.1: Authorization enforcement — verify RBAC implementation"
-    log INFO "  ├─ SR 2.2: Wireless use control — check for unauthorized Wi-Fi APs"
-
-    # FR 3: System Integrity
-    echo -e "  ${CYAN}FR 3: System Integrity${NC}"
-    log INFO "  ├─ SR 3.1: Communication integrity — verify TLS/encryption"
-    log INFO "  ├─ SR 3.2: Malicious code protection — check endpoint security"
-
-    # FR 4: Data Confidentiality
-    echo -e "  ${CYAN}FR 4: Data Confidentiality${NC}"
-    log INFO "  ├─ SR 4.1: Information confidentiality — verify encryption at rest"
-
-    # FR 5: Restricted Data Flow
-    echo -e "  ${CYAN}FR 5: Restricted Data Flow${NC}"
-    log INFO "  ├─ SR 5.1: Network segmentation — verify zone/conduit model"
-
-    # FR 6: Timely Response to Events
-    echo -e "  ${CYAN}FR 6: Timely Response to Events${NC}"
-    log INFO "  ├─ SR 6.1: Audit log accessibility — verify logging is enabled"
-    log INFO "  ├─ SR 6.2: Continuous monitoring — check for IDS/IPS"
-
-    # FR 7: Resource Availability
-    echo -e "  ${CYAN}FR 7: Resource Availability${NC}"
-    log INFO "  ├─ SR 7.1: DoS protection — verify resource limits"
-    log INFO "  ├─ SR 7.2: Resource management — check for redundancy"
-}
-
-# ── NIST SP 800-82 ────────────────────────────────────────────
-
-check_nist_80082() {
-    local target="$1"
-    echo -e "\n  ${MAGENTA}[NIST 800-82]${NC} Guide to ICS Security"
-
-    echo -e "  ${BOLD}Checking key NIST SP 800-82 Rev 3 controls:${NC}"
-
-    echo -e "  ${CYAN}Section 5: ICS Risk Management${NC}"
-    log INFO "  ├─ 5.1: Asset inventory — verify all OT assets are cataloged"
-    log INFO "  ├─ 5.2: Risk assessment — confirm threat modeling performed"
-
-    echo -e "  ${CYAN}Section 6: ICS Security Architecture${NC}"
-    log INFO "  ├─ 6.1: Network segmentation (DMZ between IT/OT)"
-
-    # Technical validation
-    local it_ports_open=0
-    for port in 445 3389 389; do
-        (echo >/dev/tcp/"$target"/"$port" 2>/dev/null) && ((it_ports_open++))
-    done
-    if [[ $it_ports_open -gt 0 ]]; then
-        log WARN "  │  $it_ports_open IT-centric ports reachable from OT — segmentation concern"
+# measured RESULT GOOD BAD, where the result is the exit status of the line before it
+measured() {
+    asked=$((asked + 1))
+    if [[ $1 -eq 0 ]]; then
+        passed=$((passed + 1))
+        finding info "Yes: $2"
     else
-        log INFO "  │  IT-centric ports not reachable — good segmentation indicator"
+        finding warning "No: $3"
     fi
-
-    log INFO "  ├─ 6.2: Defense-in-depth strategy"
-    log INFO "  ├─ 6.3: Recommended firewall rules for ICS protocols"
-
-    echo -e "  ${CYAN}Section 6.2: ICS-Specific Recommendations${NC}"
-    log INFO "  ├─ Restrict physical access to ICS components"
-    log INFO "  ├─ Disable unnecessary services and ports"
-    log INFO "  ├─ Apply patches following vendor-approved procedures"
-    log INFO "  ├─ Implement role-based access control (RBAC)"
 }
 
-# ── NERC CIP ─────────────────────────────────────────────────
+ask() { finding hand "$1" "$2"; }
 
-check_nerc_cip() {
-    local target="$1"
-    echo -e "\n  ${MAGENTA}[NERC CIP]${NC} Critical Infrastructure Protection (Electric Sector)"
-
-    echo -e "  ${BOLD}Checking NERC CIP v5/v7 requirements:${NC}"
-
-    echo -e "  ${CYAN}CIP-002: BES Cyber System Categorization${NC}"
-    log INFO "  ├─ Verify asset is categorized (High/Medium/Low impact)"
-
-    echo -e "  ${CYAN}CIP-005: Electronic Security Perimeters${NC}"
-    log INFO "  ├─ R1: Define Electronic Security Perimeter (ESP)"
-    log INFO "  ├─ R2: Interactive remote access requires multi-factor auth"
-
-    # Check for interactive remote access without MFA indicators
-    local rdp_open=0
-    (echo >/dev/tcp/"$target"/3389 2>/dev/null) && rdp_open=1
-    local vnc_open=0
-    (echo >/dev/tcp/"$target"/5900 2>/dev/null) && vnc_open=1
-
-    if [[ $rdp_open -eq 1 ]] || [[ $vnc_open -eq 1 ]]; then
-        log WARN "  │  Remote desktop access detected — ensure MFA is enforced"
-    fi
-
-    echo -e "  ${CYAN}CIP-007: System Security Management${NC}"
-    log INFO "  ├─ R1: Ports & Services — disable unnecessary ports"
-    log INFO "  ├─ R2: Security patch management process"
-    log INFO "  ├─ R3: Malicious code prevention"
-    log INFO "  ├─ R4: Security event monitoring"
-    log INFO "  ├─ R5: System access control — no shared accounts"
-
-    echo -e "  ${CYAN}CIP-010: Configuration Change Management${NC}"
-    log INFO "  ├─ R1: Maintain baseline configuration"
-    log INFO "  ├─ R2: Configuration monitoring (30-day cycle)"
-    log INFO "  ├─ R3: Vulnerability assessments (15-month cycle)"
-
-    echo -e "  ${CYAN}CIP-011: Information Protection${NC}"
-    log INFO "  ├─ R1: BES Cyber System Information classification"
-    log INFO "  ├─ R2: Media sanitization procedures"
+iec62443() {
+    part "IEC 62443-3-3, by hand"
+    ask "SR 1.1 Human user identification and authentication" "Does every person have an account of their own, on every screen?"
+    ask "SR 2.1 Authorization enforcement" "Can an operator change a program, or only an engineer?"
+    ask "SR 2.2 Wireless use control" "Is there a wireless access point in the plant that nobody asked for?"
+    ask "SR 3.1 Communication integrity" "Would anyone notice a changed value on the way to a controller?"
+    ask "SR 3.2 Malicious code protection" "What stops a program that somebody brings on a USB stick?"
+    ask "SR 4.1 Information confidentiality" "Are recipes, drawings and backups encrypted where they are kept?"
+    ask "SR 5.1 Network segmentation" "Are the zones and conduits drawn, and does the firewall follow the drawing?"
+    ask "SR 6.1 Audit log accessibility" "Can you read who changed what last month?"
+    ask "SR 6.2 Continuous monitoring" "Does somebody watch the control network, and with what?"
+    ask "SR 7.1 Denial of service protection" "Does the process keep running when the network is flooded?"
+    ask "SR 7.2 Resource management" "Is there a spare for every controller that would stop the plant?"
 }
 
-# ── ISO 27001 (OT context) ───────────────────────────────────
+nist80082() {
+    part "NIST SP 800-82 Rev. 3, by hand"
+    ask "Section 3, the OT cybersecurity program" "Who answers for the security of the plant, by name?"
+    ask "Section 4, managing risk" "Is there a list of every device, and did somebody think through what happens when each one fails?"
+    ask "Section 5, architecture" "Does all traffic between the offices and the plant stop in a DMZ?"
+    ask "Section 5, architecture" "Does the firewall allow only the industrial protocols that are needed, by name?"
+    ask "Section 6, protect" "Are the services that nobody uses turned off, and is the cabinet locked?"
+    ask "Section 6, protect" "Are updates tried on a test bench and installed when the plant stops?"
+}
 
-check_iso27001() {
-    local target="$1"
-    echo -e "\n  ${MAGENTA}[ISO 27001]${NC} Information Security Management (OT Context)"
+nerccip() {
+    part "NERC CIP, by hand"
+    ask "CIP-002 Categorization" "Is each system rated as high, medium or low impact?"
+    ask "CIP-005 R1 Electronic Security Perimeter" "Is the perimeter drawn, with every access point on it?"
+    ask "CIP-005 R2 Remote access" "Does every remote session need a second factor and pass through an intermediate system?"
+    ask "CIP-007 R1 Ports and services" "Is every open port on this device one that you can explain?"
+    ask "CIP-007 R2 Security patches" "Is every new patch looked at within 35 days?"
+    ask "CIP-007 R3 Malicious code" "What detects it on this device, or around it?"
+    ask "CIP-007 R4 Event monitoring" "Are failed sign ins logged, and does somebody read them?"
+    ask "CIP-007 R5 System access" "Are shared accounts known, and their passwords changed when somebody leaves?"
+    ask "CIP-010 R1 and R2 Changes" "Is there a baseline, and is it compared at least every 35 days?"
+    ask "CIP-010 R3 Vulnerability assessment" "When was the last one? It is due every 15 months."
+    ask "CIP-011 R1 and R2 Information" "Are drawings and settings protected, and wiped before a device is reused or thrown away?"
+}
 
-    echo -e "  ${BOLD}Checking Annex A controls relevant to OT:${NC}"
-
-    echo -e "  ${CYAN}A.5: Information Security Policies${NC}"
-    log INFO "  ├─ Verify OT-specific security policy exists"
-
-    echo -e "  ${CYAN}A.8: Asset Management${NC}"
-    log INFO "  ├─ A.8.1: OT asset inventory completeness"
-    log INFO "  ├─ A.8.2: Information classification for OT data"
-
-    echo -e "  ${CYAN}A.9: Access Control${NC}"
-    log INFO "  ├─ A.9.1: Access control policy for OT systems"
-    log INFO "  ├─ A.9.2: User access management"
-    log INFO "  ├─ A.9.4: System and application access control"
-
-    echo -e "  ${CYAN}A.12: Operations Security${NC}"
-    log INFO "  ├─ A.12.1: Operational procedures and responsibilities"
-    log INFO "  ├─ A.12.2: Protection from malware"
-    log INFO "  ├─ A.12.4: Logging and monitoring"
-    log INFO "  ├─ A.12.6: Technical vulnerability management"
-
-    echo -e "  ${CYAN}A.13: Communications Security${NC}"
-    log INFO "  ├─ A.13.1: Network segmentation (IT/OT separation)"
-    log INFO "  ├─ A.13.2: Secure information transfer"
-
-    echo -e "  ${CYAN}A.14: System Development Security${NC}"
-    log INFO "  ├─ A.14.2: Secure development policy for ICS software"
-
-    echo -e "  ${CYAN}A.17: Business Continuity${NC}"
-    log INFO "  ├─ A.17.1: OT-specific disaster recovery plan"
-    log INFO "  ├─ A.17.2: Availability of critical OT systems"
+iso27001() {
+    part "ISO/IEC 27001:2022 Annex A, by hand"
+    ask "A.5.1 Policies" "Does the security policy say anything about the plant?"
+    ask "A.5.9 Inventory" "Are the devices of the plant in the inventory, with an owner each?"
+    ask "A.5.12 Classification" "Is it clear which plant data is sensitive?"
+    ask "A.5.15 and A.5.18 Access" "Who approves access to the plant, and when was it last reviewed?"
+    ask "A.5.29 and A.5.30 Continuity" "Can the plant run by hand, and was that ever tried?"
+    ask "A.5.37 Operating procedures" "Is the way to restore a controller written down?"
+    ask "A.8.7 Malware" "How is it kept out of machines that cannot run antivirus software?"
+    ask "A.8.8 Technical vulnerabilities" "Who reads the advisories of your vendors?"
+    ask "A.8.15 and A.8.16 Logs and monitoring" "Do the logs of the plant reach the people who watch the rest?"
+    ask "A.8.22 Segregation of networks" "Can a laptop in the offices reach a controller?"
 }
