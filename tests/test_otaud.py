@@ -5,6 +5,7 @@ import io
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -14,6 +15,7 @@ from unittest import mock
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python"))
 
+import common  # noqa: E402
 import cve_lookup  # noqa: E402
 import dnp3_check  # noqa: E402
 import modbus_audit  # noqa: E402
@@ -126,6 +128,33 @@ class Modbus(unittest.TestCase):
         audit = modbus_audit.ModbusAuditor(Fake(lambda packet: packet[:7] + plate))
         audit.nameplate(1)
         self.assertEqual([f["text"] for f in audit.findings], ["Vendor: Acme", "Product: P1"])
+
+
+class Lines(unittest.TestCase):
+    """What the Python scripts print, on a terminal and into a file."""
+
+    def shown(self, terminal, columns=60):
+        found = common.Findings()
+        found.add("critical", "Unit 1 lets anyone read its coils, discrete inputs, holding registers and input registers", "Let only the SCADA servers reach it.")
+        out = io.StringIO()
+        out.isatty = lambda: terminal
+        with mock.patch.object(common.shutil, "get_terminal_size", lambda: os.terminal_size((columns, 20))), contextlib.redirect_stdout(out):
+            found.show()
+        return out.getvalue()
+
+    def test_a_long_line_breaks_at_a_word_on_a_terminal(self):
+        lines = re.sub(r"\x1b\[\d+m", "", self.shown(True)).splitlines()
+        self.assertEqual(len(lines), 3)
+        self.assertLessEqual(max(map(len, lines)), 60)
+        self.assertEqual(" ".join(line[12:] for line in lines[:2]),
+                         "Unit 1 lets anyone read its coils, discrete inputs, holding registers and input registers")
+        narrow = re.sub(r"\x1b\[\d+m", "", self.shown(True, 46)).splitlines()
+        self.assertLessEqual(max(map(len, narrow)), 46)
+
+    def test_a_file_gets_whole_lines_without_colour(self):
+        text = self.shown(False)
+        self.assertNotIn("\x1b", text)
+        self.assertEqual(len(text.splitlines()), 2)
 
 
 class Others(unittest.TestCase):

@@ -2,9 +2,11 @@
 
 import argparse
 import json
+import shutil
 import socket
 import ssl
 import sys
+import textwrap
 
 
 class Device:
@@ -47,6 +49,7 @@ class Findings(list):
     """What was found, with the four levels that otaud.sh uses."""
 
     WORDS = {"critical": "critical", "warning": "warning", "hand": "by hand", "info": "info"}
+    COLOURS = {"critical": "\x1b[31m", "warning": "\x1b[33m", "todo": "\x1b[2m"}
 
     def add(self, level, text, todo=""):
         self.append({"level": level, "text": text, "todo": todo})
@@ -55,10 +58,24 @@ class Findings(list):
         if as_json:
             print(json.dumps(self, indent=2, ensure_ascii=False))
             return
+        # on a terminal a long line breaks at a word, and the levels have the colours of otaud.sh
+        reader = sys.stdout.isatty()
+        width = max(20, shutil.get_terminal_size().columns - 12) if reader else 0
         for f in self:
-            print(f"  {self.WORDS[f['level']]:<9} {f['text']}")
+            self.line(self.WORDS[f["level"]], f["text"], f["level"], reader, width)
             if f["todo"]:
-                print(f"  {'':<9} {f['todo']}")
+                self.line("", f["todo"], "todo", reader, width)
+
+    def line(self, word, text, kind, reader, width):
+        paint = self.COLOURS.get(kind, "") if reader else ""
+        for at, piece in enumerate(textwrap.wrap(text, width) if width else [text]):
+            word = word if at == 0 else ""
+            if not paint:
+                print(f"  {word:<9} {piece}")
+            elif kind == "todo":
+                print(f"  {'':<9} {paint}{piece}\x1b[0m")
+            else:
+                print(f"  {paint}{word:<9}\x1b[0m {piece}")
 
 
 def options(description, port):
