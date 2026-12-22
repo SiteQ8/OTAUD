@@ -32,7 +32,7 @@ engineering_ports() {
 operator_screens() {
     local target="$1" port
     for port in 5900 5901; do
-        port_open "$target" "$port" && once "$port" && finding critical "VNC answers on port $port. Whoever connects may see the screen and work it." \
+        port_open "$target" "$port" && once "$port" && finding critical "VNC answers on port $port. Whoever connects may see the screen and operate it." \
             "Turn it off, or let it in only through the jump host."
     done
     port_open "$target" 3389 && once 3389 && finding warning "Remote Desktop answers on port 3389" "Let it in only through the jump host, with a second factor."
@@ -49,7 +49,7 @@ serial_gateways() {
     local target="$1" port
     for port in 4001 4002 4003 7001 7002 50000 50001; do
         port_open "$target" "$port" && finding warning "Port $port answers, as serial gateways do, so what is behind the gateway can be reached" \
-            "Ask for a sign in on the gateway and encrypt the way to it."
+            "Ask for a password on the gateway and encrypt the way to it."
     done
     return 0
 }

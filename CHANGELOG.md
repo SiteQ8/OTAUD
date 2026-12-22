@@ -6,8 +6,8 @@
 
 - `--dry-run` sends nothing. It used to leave out only some of the `nmap` commands, and connected to the device all the same.
 - A full, a quick and a compliance run reach their end. They used to stop at the first step, and most modules stopped as soon as they found nothing.
-- Every port is tried once, one after the other, for two seconds and without sending a byte. `nmap` pauses between questions and no longer asks for versions.
-- Well known passwords are tried only with `--passwords`, only on a page that asks for one, and are not printed.
+- Every port is tried once, one after the other, for two seconds and without sending a byte. `nmap` pauses between questions, finishes one device before the next, and no longer asks for versions.
+- Common passwords are tried only with `--passwords`, only on a page that asks for one, and are not printed.
 - A range of addresses goes only with `network_scan`. The other checks never worked on one.
 - The DNP3 check has the right checksum, so an outstation can answer it. It asks for the status of the link in place of resetting it, and does not broadcast.
 - Findings that no check stood behind are now questions to answer by hand: anonymous users and security modes in OPC UA, `$SYS` topics in MQTT, Secure Authentication in DNP3.

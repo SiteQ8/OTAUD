@@ -12,14 +12,14 @@ body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.6 sy
 header { padding: 40px 24px 36px; background: var(--band); color: var(--on); }
 header > * { max-width: 1040px; margin-inline: auto; }
 h1 { margin: 0 auto; font-size: 1.875rem; line-height: 1.25; }
-header p { margin-top: 8px; margin-bottom: 0; color: #d5d6c0; }
+header p { margin-top: 8px; margin-bottom: 0; color: #d5d6c0; text-wrap: pretty; }
 main { max-width: 1088px; margin-inline: auto; padding: 8px 24px 64px; }
 h2 { margin: 40px 0 6px; font-size: 1.25rem; }
 table { width: 100%; border-collapse: collapse; }
 th { padding: 6px 16px 6px 0; border-bottom: 1px solid #a7a88f; color: var(--soft); font-weight: 400; text-align: left; }
-td { padding: 12px 16px 12px 0; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+td { padding: 12px 16px 12px 0; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; text-wrap: pretty; }
 th:first-child, td:first-child { width: 116px; }
-th:last-child, td:last-child { width: 42%; padding-right: 0; }
+th:last-child, td:last-child { width: 42%; padding-right: 0; color: var(--soft); }
 .critical { color: var(--critical); font-weight: 600; }
 .warning { color: var(--warning); font-weight: 600; }
 .hand { color: var(--hand); font-weight: 600; }
@@ -28,18 +28,19 @@ th:last-child, td:last-child { width: 42%; padding-right: 0; }
   thead { display: none; }
   tr { display: block; padding: 12px 0; border-bottom: 1px solid var(--line); }
   td, td:first-child, td:last-child { display: block; width: auto; padding: 2px 0; border: 0; }
+  td:empty { display: none; }
 }
 @media print { header { background: none; color: var(--ink); padding-top: 0; } header p { color: var(--soft); } tr { break-inside: avoid; } }
 </style>
 </head>
 <body>
 <header><h1>What OTAUD found at 203.0.113.45</h1>
-<p>8 critical, 10 warnings and 13 to check by hand, on 22 December 2026 at 16:28. The questions to check by hand follow IEC 62443-3-3.</p></header>
+<p>8 critical, 10 warnings and 13 to check by hand, on 22 December 2026 at 19:03. The questions to check by hand follow IEC&nbsp;62443-3-3.</p></header>
 <main>
 <h2>Devices and ports</h2>
 <table><thead><tr><th>Level</th><th>Found</th><th>What to do</th></tr></thead><tbody>
 <tr><td class="info">Information</td><td>1 device answered: 203.0.113.45</td><td></td></tr>
-<tr><td class="info">Information</td><td>203.0.113.45 has these ports open: 22, 23, 80, 502, 5900</td><td></td></tr>
+<tr><td class="info">Information</td><td>203.0.113.45 answers on 5 of the 47 ports tried here: 22, 23, 80, 502, 5900</td><td></td></tr>
 <tr><td class="info">Information</td><td>Port 22 says: SSH-2.0-OpenSSH_6.2</td><td></td></tr>
 <tr><td class="info">Information</td><td>Port 23 says: Pump station 2 login:</td><td></td></tr>
 </tbody></table>
@@ -56,12 +57,12 @@ th:last-child, td:last-child { width: 42%; padding-right: 0; }
 <tr><td class="critical">Critical</td><td>Telnet answers on port 23. Its passwords cross the network as plain text.</td><td>Turn it off and use SSH.</td></tr>
 <tr><td class="warning">Warning</td><td>The page on port 80 does not send: X-Frame-Options, Content-Security-Policy, X-Content-Type-Options</td><td>Set them on the device, or on a proxy in front of it.</td></tr>
 <tr><td class="warning">Warning</td><td>SSH on port 22 is an old version: SSH-2.0-OpenSSH_6.2</td><td>Ask the vendor of the device for an update.</td></tr>
-<tr><td class="hand">By hand</td><td>The page on port 80 asks for a password</td><td>Check that it is not the one the device was shipped with. The option --passwords tries 8 well known ones.</td></tr>
+<tr><td class="hand">By hand</td><td>The page on port 80 asks for a password</td><td>Check that it is not the one the device was shipped with. The option --passwords tries 8 common ones.</td></tr>
 <tr><td class="info">Information</td><td>A web page answers on port 80, from Apache/2.2.15</td><td></td></tr>
 </tbody></table>
 <h2>Controllers and operator screens</h2>
 <table><thead><tr><th>Level</th><th>Found</th><th>What to do</th></tr></thead><tbody>
-<tr><td class="critical">Critical</td><td>VNC answers on port 5900. Whoever connects may see the screen and work it.</td><td>Turn it off, or let it in only through the jump host.</td></tr>
+<tr><td class="critical">Critical</td><td>VNC answers on port 5900. Whoever connects may see the screen and operate it.</td><td>Turn it off, or let it in only through the jump host.</td></tr>
 <tr><td class="critical">Critical</td><td>The page on port 80 belongs to an operator screen</td><td>Keep it off every network but the control network.</td></tr>
 <tr><td class="warning">Warning</td><td>The page /firmware is there, and answers 401</td><td>Check who may use it, and that it takes only signed files.</td></tr>
 </tbody></table>
@@ -85,12 +86,12 @@ th:last-child, td:last-child { width: 42%; padding-right: 0; }
 </tbody></table>
 <h2>Six measurements</h2>
 <table><thead><tr><th>Level</th><th>Found</th><th>What to do</th></tr></thead><tbody>
-<tr><td class="warning">Warning</td><td>No: Its web page is there only in plain HTTP</td><td></td></tr>
-<tr><td class="warning">Warning</td><td>No: Telnet is on</td><td></td></tr>
-<tr><td class="warning">Warning</td><td>No: SNMP answers to the name public</td><td></td></tr>
-<tr><td class="warning">Warning</td><td>No: Industrial protocols answer from here, on port 502</td><td></td></tr>
-<tr><td class="warning">Warning</td><td>No: Its page leaves out 3 of 3 security headers</td><td></td></tr>
-<tr><td class="info">Information</td><td>Yes: FTP is off</td><td></td></tr>
+<tr><td class="warning">Warning</td><td>Failed: Its web page is there only in plain HTTP</td><td></td></tr>
+<tr><td class="warning">Warning</td><td>Failed: Telnet is on</td><td></td></tr>
+<tr><td class="warning">Warning</td><td>Failed: SNMP answers to the name public</td><td></td></tr>
+<tr><td class="warning">Warning</td><td>Failed: Industrial protocols answer from here, on port 502</td><td></td></tr>
+<tr><td class="warning">Warning</td><td>Failed: Its page leaves out 3 of 3 security headers</td><td></td></tr>
+<tr><td class="info">Information</td><td>Passed: FTP is off</td><td></td></tr>
 <tr><td class="info">Information</td><td>1 of 6 measurements passed. They describe this one device and no more.</td><td></td></tr>
 </tbody></table>
 <h2>IEC 62443-3-3, by hand</h2>

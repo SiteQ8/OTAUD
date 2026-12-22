@@ -28,7 +28,7 @@ KNOWN = [
     ("CVE-2023-28489", "Siemens", "SICAM A8000 CP-8031 and CP-8050", 9.8,
      "Commands can be run through the web server when remote operation is turned on"),
     ("CVE-2021-22779", "Schneider Electric", "Modicon M340 and M580", 9.1,
-     "Somebody on the network can pass the sign in of the controller by imitating its software"),
+     "Somebody on the network can get past the login of the controller by imitating its software"),
     ("CVE-2018-7760", "Schneider Electric", "Modicon M340, Premium and Quantum", 9.8,
      "Requests to the web server of the controller pass its authorization"),
     ("CVE-2020-12007", "ICONICS and Mitsubishi Electric", "GENESIS64 and MC Works64", 9.8,

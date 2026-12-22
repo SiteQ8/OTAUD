@@ -53,9 +53,9 @@ measured() {
     asked=$((asked + 1))
     if [[ $1 -eq 0 ]]; then
         passed=$((passed + 1))
-        finding info "Yes: $2"
+        finding info "Passed: $2"
     else
-        finding warning "No: $3"
+        finding warning "Failed: $3"
     fi
 }
 
@@ -94,7 +94,7 @@ nerccip() {
     ask "CIP-007 R1 Ports and services" "Is every open port on this device one that you can explain?"
     ask "CIP-007 R2 Security patches" "Is every new patch looked at within 35 days?"
     ask "CIP-007 R3 Malicious code" "What detects it on this device, or around it?"
-    ask "CIP-007 R4 Event monitoring" "Are failed sign ins logged, and does somebody read them?"
+    ask "CIP-007 R4 Event monitoring" "Are failed logins recorded, and does somebody read them?"
     ask "CIP-007 R5 System access" "Is it written down who knows each shared password, and is it changed at least every 15 months?"
     ask "CIP-010 R1 and R2 Changes" "Is there a baseline, and is it compared at least every 35 days?"
     ask "CIP-010 R3 Vulnerability assessment" "When was the last one? It is due every 15 months."

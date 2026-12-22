@@ -46,7 +46,7 @@ Some questions of `nmap` need root. The report and the log of each run go into `
 | `-s TYPE` | `full`, `quick` (network, protocols and IoT) or `compliance` |
 | `-m NAME` | One module only |
 | `-c NAME` | The questions of `iec62443`, `nist80082`, `nerccip`, `iso27001` or `all` |
-| `-p` | Also try well known passwords. It can lock an account, so it is off unless you ask. |
+| `-p` | Also try common passwords. It can lock an account, so it is off unless you ask. |
 | `-o FORMAT` | `html`, `json` or `txt` |
 | `-n` | Say what would run, and send nothing |
 | `-i` | Choose from a menu |
@@ -58,13 +58,13 @@ Every port is tried once in a run, one after the other, and a web page is read o
 | Module | Looks at | Sends |
 | --- | --- | --- |
 | `network_scan` | Which devices answer, on which ports, and who made them | A ping, then a connection to each of 47 ports |
-| `protocol_audit` | Modbus, DNP3, S7, EtherNet/IP, OPC UA, MQTT, FINS, HART-IP, BACnet and CoAP | A connection to 9 ports and two UDP questions. Five of the protocols are then asked for their nameplate. |
-| `config_audit` | Web pages, SNMP, Telnet, SSH, FTP, time, DNS and TLS | Page requests, 7 SNMP names, an anonymous FTP sign in and TLS handshakes |
+| `protocol_audit` | Modbus, DNP3, S7, EtherNet/IP, OPC UA, MQTT, FINS, HART-IP, BACnet and CoAP | A connection to 9 ports and 2 UDP questions. Five of the protocols are then asked for their nameplate. |
+| `config_audit` | Web pages, SNMP, Telnet, SSH, FTP, time, DNS and TLS | Page requests, 7 SNMP names, an anonymous FTP login and TLS handshakes |
 | `plc_check` | Controllers, operator screens and serial gateways | A connection to 22 ports, and page requests |
 | `scada_audit` | SCADA servers, databases, historians and remote access | A connection to the ports they use, and page requests |
 | `iot_scan` | Cameras, printers, hubs and message brokers | A connection to the ports they use, and page requests |
-| `firmware_check` | Versions that are given away, old ones, and debug ports | Page requests, one SNMP question, two UDP questions and a connection to 8 debug ports |
-| `compliance` | Six measurements, and 38 questions from four standards | One SNMP question. In a full run it takes the rest from the checks before it. |
+| `firmware_check` | Versions that are given away, old ones, and debug ports | Page requests, 1 SNMP question, 2 UDP questions and a connection to 8 debug ports |
+| `compliance` | Six measurements, and 38 questions from four standards | 1 SNMP question. In a full run it takes the rest from the checks before it. |
 
 `compliance` does not decide whether a plant complies with anything. It measures six things on one device, then lists what the standard asks you to look at by hand.
 
@@ -104,8 +104,8 @@ OTAUD is by [Ali AlEnezi](https://3li.info), a senior security architect in Kuwa
 
 Its information is used to update his textbook, [Cybersecurity in the Gulf](https://cyberingulf.3li.info/). The questions are rewritten with every new edition of IEC 62443 and the other standards the tool asks about, and they point to the clauses whose explanation in the book has to change. It adds:
 
-- 38 questions from IEC 62443, NIST SP 800-82, NERC CIP and ISO 27001 that an operator can answer (chapter 4, Laws, Regulations, and Standards)
-- A full report on a made-up pump station, where every line says what was found and what to do (chapter 14, Critical Infrastructure and Operational Technology)
+- 38 questions an operator can answer, from IEC 62443, NIST SP 800-82, NERC CIP and ISO 27001 (chapter 4, Laws, Regulations, and Standards)
+- A full report on an invented pump station: what was found, how serious it is and what to do about it (chapter 14, Critical Infrastructure and Operational Technology)
 - What each check sends to the device, so that whoever permits it knows what they are permitting (chapter 20, Offensive Security and Assurance)
 
 The [About page](https://siteq8.github.io/OTAUD/gui/about/) shows where each of these lands in the book.
@@ -126,8 +126,8 @@ The [About page](https://siteq8.github.io/OTAUD/gui/about/) shows where each of 
 
 تعاد صياغة الأسئلة مع كل طبعة جديدة من IEC 62443 وغيره من المعايير التي تسأل عنها الأداة، فتدل على البنود التي يحتاج شرحها في الكتاب إلى تعديل.
 
-- 38 سؤالا من IEC 62443 وNIST SP 800-82 وNERC CIP وISO 27001 يجيب عنها مشغل المصنع نفسه (الفصل 4، الحوكمة والسياسات والأطر والامتثال)
-- تقرير فحص كامل لمحطة ضخ متخيلة، في كل سطر منه ما وجد وما العمل (الفصل 12، أمن الأنظمة الصناعية وإنترنت الأشياء)
+- 38 سؤالا يجيب عنها مشغل المصنع نفسه، من IEC 62443 وNIST SP 800-82 وNERC CIP وISO 27001 (الفصل 4، الحوكمة والسياسات والأطر والامتثال)
+- تقرير فحص كامل لمحطة ضخ متخيلة، فيه ما وجد ودرجة خطورته وما العمل (الفصل 12، أمن الأنظمة الصناعية وإنترنت الأشياء)
 - ما يرسله كل فحص إلى الجهاز، ليعرف من يأذن بالفحص ما الذي يأذن به (الفصل 12، أمن الأنظمة الصناعية وإنترنت الأشياء)
 
 في [صفحة عن الأداة](https://siteq8.github.io/OTAUD/gui/about/ar/) موضع كل إضافة من فصول الكتاب.

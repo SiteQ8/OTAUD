@@ -6,8 +6,8 @@ import struct
 from common import Device, Findings, options, stop
 
 ACCEPTED = 0
-WELL_KNOWN = [("admin", "admin"), ("admin", "password"), ("admin", "public"), ("mqtt", "mqtt"), ("user", "user"),
-              ("guest", "guest"), ("admin", ""), ("mosquitto", "mosquitto"), ("emqx", "public")]
+COMMON = [("admin", "admin"), ("admin", "password"), ("admin", "public"), ("mqtt", "mqtt"), ("user", "user"),
+          ("guest", "guest"), ("admin", ""), ("mosquitto", "mosquitto"), ("emqx", "public")]
 
 
 def text(value):
@@ -58,12 +58,12 @@ class MQTTAuditor:
         if answer[:1] == b"\x90" and answer[-1] < 0x80:
             self.findings.add("critical", "Such a client may listen to every topic", "Limit each account to its own topics.")
 
-    def well_known_passwords(self):
-        for user, password in WELL_KNOWN:
+    def common_passwords(self):
+        for user, password in COMMON:
             if self.signs_in(user, password):
-                self.findings.add("critical", f"The broker lets {user} in with a well known password", "Change it now.")
+                self.findings.add("critical", f"The broker lets {user} in with a common password", "Change it now.")
                 return
-        self.findings.add("info", f"The broker refused {len(WELL_KNOWN)} well known passwords")
+        self.findings.add("info", f"The broker refused {len(COMMON)} common passwords")
 
     def encryption(self):
         if self.device.tls:
@@ -78,7 +78,7 @@ class MQTTAuditor:
 
 def main():
     parser = options("Whether an MQTT broker takes anyone, and lets them listen to everything.", 1883)
-    parser.add_argument("--passwords", action="store_true", help="also try well known passwords, which can lock an account")
+    parser.add_argument("--passwords", action="store_true", help="also try common passwords, which can lock an account")
     args = parser.parse_args()
 
     device = Device(args.target, args.port, args.timeout, tls=args.port in (8883, 8884))
@@ -90,7 +90,7 @@ def main():
     if audit.anonymous():
         audit.everything()
     elif args.passwords:
-        audit.well_known_passwords()
+        audit.common_passwords()
     audit.encryption()
     audit.findings.show(args.json)
 

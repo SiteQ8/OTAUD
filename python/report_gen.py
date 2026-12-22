@@ -20,14 +20,14 @@ body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.6 sy
 header { padding: 40px 24px 36px; background: var(--band); color: var(--on); }
 header > * { max-width: 1040px; margin-inline: auto; }
 h1 { margin: 0 auto; font-size: 1.875rem; line-height: 1.25; }
-header p { margin-top: 8px; margin-bottom: 0; color: #d5d6c0; }
+header p { margin-top: 8px; margin-bottom: 0; color: #d5d6c0; text-wrap: pretty; }
 main { max-width: 1088px; margin-inline: auto; padding: 8px 24px 64px; }
 h2 { margin: 40px 0 6px; font-size: 1.25rem; }
 table { width: 100%; border-collapse: collapse; }
 th { padding: 6px 16px 6px 0; border-bottom: 1px solid #a7a88f; color: var(--soft); font-weight: 400; text-align: left; }
-td { padding: 12px 16px 12px 0; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+td { padding: 12px 16px 12px 0; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; text-wrap: pretty; }
 th:first-child, td:first-child { width: 116px; }
-th:last-child, td:last-child { width: 42%; padding-right: 0; }
+th:last-child, td:last-child { width: 42%; padding-right: 0; color: var(--soft); }
 .critical { color: var(--critical); font-weight: 600; }
 .warning { color: var(--warning); font-weight: 600; }
 .hand { color: var(--hand); font-weight: 600; }
@@ -36,6 +36,7 @@ th:last-child, td:last-child { width: 42%; padding-right: 0; }
   thead { display: none; }
   tr { display: block; padding: 12px 0; border-bottom: 1px solid var(--line); }
   td, td:first-child, td:last-child { display: block; width: auto; padding: 2px 0; border: 0; }
+  td:empty { display: none; }
 }
 @media print { header { background: none; color: var(--ink); padding-top: 0; } header p { color: var(--soft); } tr { break-inside: avoid; } }
 """
@@ -74,7 +75,7 @@ def parts(found):
 def as_html(found, target, standard, when):
     # the text of a finding can hold what the device itself sent, so all of it is escaped
     e = html.escape
-    asked = f" The questions to check by hand follow {e(NAMES[standard])}." if standard in NAMES else ""
+    asked = f" The questions to check by hand follow {e(NAMES[standard]).replace(' ', '&nbsp;')}." if standard in NAMES else ""
     page = [
         "<!DOCTYPE html>", '<html lang="en">', "<head>", '<meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width, initial-scale=1">',

@@ -117,8 +117,8 @@ listed() { local all; all="$(printf '%s, ' "$@")"; printf '%s' "${all%, }"; }
 # The number a web address answers with, 000 when it does not. More curl options can follow.
 status() { local url="$1"; shift; curl -sk -o /dev/null -w '%{http_code}' --max-time 3 "$@" "$url" 2> /dev/null; }
 
-# nmap with one question at a time and a pause before the next
-scan() { have nmap && nmap -n -Pn --max-parallelism 1 --max-retries 1 --scan-delay 150ms "$@" 2> /dev/null; }
+# nmap with one question at a time and a pause before the next. It keeps the pause for each device alone, so one device is finished before the next.
+scan() { have nmap && nmap -n -Pn --max-hostgroup 1 --max-parallelism 1 --max-retries 1 --scan-delay 150ms "$@" 2> /dev/null; }
 udp_open() { scan -sU -p "$2" "$1" | grep -Eq '^[0-9]+/udp +open '; }
 script_lines() { sed -n 's/^|[_ ]*//p' | grep -v ': *$' | clean 160 | head -20; }
 

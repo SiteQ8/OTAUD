@@ -7,7 +7,7 @@ run_iot_scan() {
     kinds "$target"
     brokers "$target"
     pages "$target"
-    well_known_passwords "$target"
+    common_passwords "$target"
     upnp "$target"
     update_pages "$target"
 }
@@ -49,14 +49,14 @@ pages() {
             finding warning "The page on port $port runs a network device" "Let only the network team open it."
         fi
         for path in /api /api/v1 /rest /json /cgi-bin; do
-            [[ "$(status "$(address "$target" "$port")$path")" == 200 ]] && finding warning "$path answers on port $port without a sign in" "Check what it gives away."
+            [[ "$(status "$(address "$target" "$port")$path")" == 200 ]] && finding warning "$path answers on port $port without asking for a password" "Check what it gives away."
         done
     done
     return 0
 }
 
 # Tried only with --passwords, and only on the first page that asks for a name and a password.
-well_known_passwords() {
+common_passwords() {
     local target="$1" port pair
     local known=("admin:admin" "admin:password" "admin:1234" "admin:" "root:root" "root:toor" "admin:123456" "admin:12345" "admin:admin123" "user:user" "pi:raspberry" "ubnt:ubnt")
     [[ $PASSWORDS -eq 1 ]] || return 0
@@ -65,7 +65,7 @@ well_known_passwords() {
         [[ "$(status "$(address "$target" "$port")/")" == 401 ]] || continue
         for pair in "${known[@]}"; do
             case "$(status "$(address "$target" "$port")/" -u "$pair")" in
-                200|302) finding critical "The page on port $port lets ${pair%%:*} in with a well known password" "Change it now, and keep the new one in a safe place."
+                200|302) finding critical "The page on port $port lets ${pair%%:*} in with a common password" "Change it now, and keep the new one in a safe place."
                          return ;;
             esac
             sleep 1

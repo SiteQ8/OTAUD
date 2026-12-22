@@ -66,7 +66,7 @@ remote_access() {
     if [[ ${#open[@]} -gt 2 ]]; then
         finding critical "There are ${#open[@]} ways in from a distance: $(listed "${open[@]}")" "Keep one jump host for all of them, with a second factor and a recording."
     else
-        finding warning "It can be worked from a distance through $(listed "${open[@]}")" "Let it in only through the jump host, with a second factor."
+        finding warning "It can be reached from a distance through $(listed "${open[@]}")" "Let it in only through the jump host, with a second factor."
     fi
 }
 

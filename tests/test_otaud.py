@@ -71,11 +71,12 @@ class Run(unittest.TestCase):
         self.otaud("-t", DEVICE)
         self.assertNotIn(" -u ", self.calls.read_text())
         _, text = self.otaud("-t", DEVICE, "-m", "config_audit", "--passwords")
-        self.assertIn("lets admin in with a well known password", text)
+        self.assertIn("lets admin in with a common password", text)
         self.assertNotIn("1234", text)
 
     def test_a_range_is_only_for_the_list_of_devices(self):
         self.assertEqual(self.otaud("-t", "203.0.113.0/24", "-m", "network_scan")[0], 0)
+        self.assertIn("--max-hostgroup 1 --max-parallelism 1", self.calls.read_text())  # one device after the other
         self.assertEqual(self.otaud("-t", "203.0.113.0/24")[0], 1)
 
     def test_a_target_cannot_carry_an_option_or_a_command(self):

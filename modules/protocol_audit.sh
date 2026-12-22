@@ -26,7 +26,7 @@ run_protocol_audit() {
         "Move the clients to port 8883, give each one its own name and password, and limit its topics."
     protocol "$target" 8883 "MQTT with TLS" info "MQTT with TLS answers on port 8883"
     protocol "$target" 9600 FINS critical \
-        "Omron FINS answers on port 9600. It has no sign in at all." \
+        "Omron FINS answers on port 9600. It never asks for a password." \
         "Keep it on a network of its own that only the engineering station reaches."
     protocol "$target" 5094 HART-IP warning \
         "HART-IP answers on port 5094, so field instruments can be reached over the network." \

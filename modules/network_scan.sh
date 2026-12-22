@@ -41,7 +41,8 @@ live_devices() {
 one_by_one() { local part; for part in ${1//,/ }; do seq "${part%-*}" "${part#*-}"; done; }
 
 open_ports() {
-    local target="$1" answer line host port ports open=()
+    local target="$1" answer line host port ports all open=()
+    all="$(one_by_one "$OT_PORTS,$COMMON_PORTS" | wc -l)"
     if have nmap; then
         answer="$(scan -sT --open -p "$OT_PORTS,$COMMON_PORTS" -oG - "$target")"
         if [[ "$answer" != *"# Nmap done"* ]]; then
@@ -57,13 +58,13 @@ open_ports() {
             mapfile -t ports < <(grep -oE '[0-9]+/open' <<< "$line" | cut -d/ -f1)
             [[ ${#ports[@]} -gt 0 ]] || continue
             for port in "${ports[@]}"; do SEEN[$target:$port]=yes; done
-            finding info "$host has these ports open: $(listed "${ports[@]}")"
+            finding info "$host answers on ${#ports[@]} of the $((all)) ports tried here: $(listed "${ports[@]}")"
         done < <(grep 'Ports:' <<< "$answer")
     elif [[ "$target" == */* ]]; then
         finding info "The ports of a whole network need nmap, which is not installed here"
     else
         for port in $(one_by_one "$OT_PORTS,$COMMON_PORTS"); do port_open "$target" "$port" && open+=("$port"); done
-        [[ ${#open[@]} -gt 0 ]] && finding info "$target has these ports open: $(listed "${open[@]}")"
+        [[ ${#open[@]} -gt 0 ]] && finding info "$target answers on ${#open[@]} of the $((all)) ports tried here: $(listed "${open[@]}")"
     fi
     return 0
 }

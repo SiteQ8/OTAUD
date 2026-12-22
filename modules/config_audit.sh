@@ -47,18 +47,18 @@ shipped_passwords() {
     if [[ "$(status "http://$target:80/")" != 401 ]]; then return 0; fi
     if [[ $PASSWORDS -eq 0 ]]; then
         finding hand "The page on port 80 asks for a password" \
-            "Check that it is not the one the device was shipped with. The option --passwords tries ${#known[@]} well known ones."
+            "Check that it is not the one the device was shipped with. The option --passwords tries ${#known[@]} common ones."
         return
     fi
     for pair in "${known[@]}"; do
         case "$(status "http://$target:80/" -u "$pair")" in
-            200|302) finding critical "The page on port 80 lets ${pair%%:*} in with a well known password" \
+            200|302) finding critical "The page on port 80 lets ${pair%%:*} in with a common password" \
                          "Change it now, and keep the new one in a safe place."
                      return ;;
         esac
         sleep 1
     done
-    finding info "The page on port 80 refused ${#known[@]} well known passwords"
+    finding info "The page on port 80 refused ${#known[@]} common passwords"
 }
 
 snmp() {
