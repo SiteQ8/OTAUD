@@ -73,7 +73,7 @@ iec62443() {
     ask "SR 6.1 Audit log accessibility" "Can you read who changed what last month?"
     ask "SR 6.2 Continuous monitoring" "Does somebody watch the control network, and with what?"
     ask "SR 7.1 Denial of service protection" "Does the process keep running when the network is flooded?"
-    ask "SR 7.2 Resource management" "Is there a spare for every controller that would stop the plant?"
+    ask "SR 7.4 Control system recovery and reconstitution" "Could you rebuild a controller after a failure, from a spare and a backup that was tried?"
 }
 
 nist80082() {
@@ -95,7 +95,7 @@ nerccip() {
     ask "CIP-007 R2 Security patches" "Is every new patch looked at within 35 days?"
     ask "CIP-007 R3 Malicious code" "What detects it on this device, or around it?"
     ask "CIP-007 R4 Event monitoring" "Are failed sign ins logged, and does somebody read them?"
-    ask "CIP-007 R5 System access" "Are shared accounts known, and their passwords changed when somebody leaves?"
+    ask "CIP-007 R5 System access" "Is it written down who knows each shared password, and is it changed at least every 15 months?"
     ask "CIP-010 R1 and R2 Changes" "Is there a baseline, and is it compared at least every 35 days?"
     ask "CIP-010 R3 Vulnerability assessment" "When was the last one? It is due every 15 months."
     ask "CIP-011 R1 and R2 Information" "Are drawings and settings protected, and wiped before a device is reused or thrown away?"

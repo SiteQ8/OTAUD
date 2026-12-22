@@ -85,7 +85,7 @@ Add `--json` for something another program can read. `cve_lookup.py` contacts th
 - It does not write to a device or change a setting, and it uses no exploit.
 - It sees one device from one place. What is behind a serial gateway stays hidden.
 - A quiet port proves little. A firewall between you and the device gives the same answer.
-- Its CVE list is short. The versions that are affected and fixed are in the advisory of the vendor.
+- Its CVE list is short. The scores are the ones of the National Vulnerability Database, and CISA or the vendor may give another. The versions that are affected and fixed are in the advisory of the vendor.
 
 ## Tests
 
@@ -102,10 +102,10 @@ They run every module against a device that does not exist: small scripts in `te
 
 OTAUD is by [Ali AlEnezi](https://3li.info), a senior security architect in Kuwait who leads security architecture at one of the largest financial institutions in the country and chairs cybersecurity risk committees in the financial sector in Kuwait and the Arabian Gulf.
 
-Its information is used to update his textbook, [Cybersecurity in the Gulf](https://cyberingulf.3li.info/). When IEC 62443 or another standard that the tool asks about has a new edition, its questions are rewritten here first, and what the book says about it is then compared with them item by item. It adds:
+Its information is used to update his textbook, [Cybersecurity in the Gulf](https://cyberingulf.3li.info/). The questions are rewritten with every new edition of IEC 62443 and the other standards the tool asks about, and they point to the clauses whose explanation in the book has to change. It adds:
 
-- Questions from IEC 62443, NIST SP 800-82, NERC CIP and ISO 27001, 38 of them, that an operator can answer (chapter 4, Laws, Regulations, and Standards)
-- A full report on a made up pump station, where every line says what was found and what to do (chapter 14, Critical Infrastructure and Operational Technology)
+- 38 questions from IEC 62443, NIST SP 800-82, NERC CIP and ISO 27001 that an operator can answer (chapter 4, Laws, Regulations, and Standards)
+- A full report on a made-up pump station, where every line says what was found and what to do (chapter 14, Critical Infrastructure and Operational Technology)
 - What each check sends to the device, so that whoever permits it knows what they are permitting (chapter 20, Offensive Security and Assurance)
 
 The [About page](https://siteq8.github.io/OTAUD/gui/about/) shows where each of these lands in the book.
@@ -124,9 +124,9 @@ The [About page](https://siteq8.github.io/OTAUD/gui/about/) shows where each of 
 
 تستخدم معلومات الأداة في تحديث كتابه [«المرجع الخليجي الشامل في الأمن السيبراني»](https://gulfcyber.3li.info/).
 
-حين تصدر طبعة جديدة من IEC 62443 أو من معيار آخر تسأل عنه الأداة، تعدل أسئلته فيها ثم يقابل بها ما كتب عنه في الكتاب بندا بندا.
+تعاد صياغة الأسئلة مع كل طبعة جديدة من IEC 62443 وغيره من المعايير التي تسأل عنها الأداة، فتدل على البنود التي يحتاج شرحها في الكتاب إلى تعديل.
 
-- أسئلة يجيب عنها مشغل المصنع نفسه، وعددها 38 سؤالا، من IEC 62443 وNIST SP 800-82 وNERC CIP وISO 27001 (الفصل 4، الحوكمة والسياسات والأطر والامتثال)
+- 38 سؤالا من IEC 62443 وNIST SP 800-82 وNERC CIP وISO 27001 يجيب عنها مشغل المصنع نفسه (الفصل 4، الحوكمة والسياسات والأطر والامتثال)
 - تقرير فحص كامل لمحطة ضخ متخيلة، في كل سطر منه ما وجد وما العمل (الفصل 12، أمن الأنظمة الصناعية وإنترنت الأشياء)
 - ما يرسله كل فحص إلى الجهاز، ليعرف من يأذن بالفحص ما الذي يأذن به (الفصل 12، أمن الأنظمة الصناعية وإنترنت الأشياء)
 

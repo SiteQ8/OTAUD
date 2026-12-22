@@ -13,6 +13,8 @@
 - Findings that no check stood behind are now questions to answer by hand: anonymous users and security modes in OPC UA, `$SYS` topics in MQTT, Secure Authentication in DNP3.
 - The CVE list lost the entries that named the wrong product, and the version check no longer names a CVE from a web server's header alone.
 - The questions follow NIST SP 800-82 Rev. 3 and ISO/IEC 27001:2022.
+- The question about spares and backups stands under SR 7.4 of IEC 62443-3-3, not SR 7.2, and the one about shared passwords asks what CIP-007 R5 asks.
+- The scores of CVE-2021-22681 and CVE-2017-0144 are the ones of the National Vulnerability Database, and the two flaws in Ignition name version 7 as well.
 - The report says what to do beside each finding, and shows what a device sent as plain text. A page title with a script in it used to run in the report.
 - The settings file is gone. Nothing read it.
 - New page with a sample report, an About page, a notice and a tour.

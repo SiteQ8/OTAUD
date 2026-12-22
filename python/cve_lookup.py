@@ -3,7 +3,8 @@
 
 It has a short list of its own for a plant that is cut off from the internet, and asks the National Vulnerability
 Database when you add --online. The list is a start and not a complete one, and it has no fixed versions in it:
-those are in the advisory of the vendor.
+those are in the advisory of the vendor. The scores are the ones the database gives. CISA or the vendor may give
+another.
 """
 
 import argparse
@@ -16,7 +17,7 @@ NVD = "https://services.nvd.nist.gov/rest/json/cves/2.0"
 
 # CVE, vendor, product, CVSS base score, what it is
 KNOWN = [
-    ("CVE-2021-22681", "Rockwell Automation", "Logix controllers and Studio 5000", 10.0,
+    ("CVE-2021-22681", "Rockwell Automation", "Logix controllers and Studio 5000", 9.8,
      "The key that proves a controller is talking to its own software can be taken from the software, and used to pass for it"),
     ("CVE-2023-3595", "Rockwell Automation", "1756-EN2 and 1756-EN3 communication modules", 9.8,
      "A crafted CIP message runs code in the module and can stay there"),
@@ -32,15 +33,15 @@ KNOWN = [
      "Requests to the web server of the controller pass its authorization"),
     ("CVE-2020-12007", "ICONICS and Mitsubishi Electric", "GENESIS64 and MC Works64", 9.8,
      "A crafted packet runs code on the server"),
-    ("CVE-2020-10644", "Inductive Automation", "Ignition 8", 7.5,
+    ("CVE-2020-10644", "Inductive Automation", "Ignition 7 and 8", 7.5,
      "The gateway takes apart data from a stranger without checking it"),
-    ("CVE-2020-12004", "Inductive Automation", "Ignition 8", 7.5,
+    ("CVE-2020-12004", "Inductive Automation", "Ignition 7 and 8", 7.5,
      "The gateway answers questions without asking who is there"),
     ("CVE-2020-25198", "Moxa", "NPort IAW5000A-I/O", 8.8,
      "A session of the web page can be taken over"),
     ("CVE-2020-25078", "D-Link", "DCS-2530L and DCS-2670L cameras", 7.5,
      "The camera gives its administrator password to anyone who asks for it"),
-    ("CVE-2017-0144", "Microsoft", "Windows with SMB version 1", 8.1,
+    ("CVE-2017-0144", "Microsoft", "Windows with SMB version 1", 8.8,
      "EternalBlue. Old operator stations that were never updated still have it"),
     ("CVE-2022-30190", "Microsoft", "Windows support diagnostic tool", 7.8,
      "Follina. An opened document runs a program"),
