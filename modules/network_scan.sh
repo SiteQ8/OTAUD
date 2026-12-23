@@ -9,8 +9,10 @@ run_network_scan() {
     part "Devices and ports"
 
     found="$(live_devices "$target")"
-    if [[ -z "$found" ]]; then
-        finding info "Nothing answered at $target" "A device can be there and not answer to a ping."
+    if ! have nmap && ! have ping; then
+        finding info "Whether a device is there was not asked, because neither nmap nor ping is installed here"
+    elif [[ -z "$found" ]]; then
+        finding info "Nothing answered a ping at $target" "A device can be there and not answer to a ping."
     else
         mapfile -t found <<< "$found"
         finding info "${#found[@]} $([[ ${#found[@]} -eq 1 ]] && echo device || echo devices) answered: $(listed "${found[@]}")"

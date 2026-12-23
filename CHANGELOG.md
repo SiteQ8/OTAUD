@@ -6,6 +6,7 @@
 
 - `--dry-run` sends nothing. It used to leave out only some of the `nmap` commands, and connected to the device all the same.
 - A full, a quick and a compliance run reach their end. They used to stop at the first step, and most modules stopped as soon as they found nothing.
+- On a terminal every line of a run ends at a word, and a computer with neither `nmap` nor `ping` is told that nobody was asked, not that nobody answered.
 - Every port is tried once, one after the other, for two seconds and without sending a byte. `nmap` pauses between questions, finishes one device before the next, and no longer asks for versions.
 - Common passwords are tried only with `--passwords`, only on a page that asks for one, and are not printed.
 - A range of addresses goes only with `network_scan`. The other checks never worked on one.

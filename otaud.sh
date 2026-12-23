@@ -43,7 +43,16 @@ fi
 
 # ---------- what every module writes with ----------
 
-note()  { printf '%s\n' "$*"; }
+# On a terminal a line ends at a word, before the edge. In a file or a pipe each line stays whole.
+WIDTH=0
+if [[ -t 1 ]]; then { WIDTH="$(stty size 2> /dev/null <&3 | cut -d ' ' -f 2)"; } 3>&1; WIDTH="${WIDTH:-80}"; fi
+fit() {
+    local indent="$1" text="$2"
+    if [[ $((WIDTH - indent)) -lt 20 ]]; then printf '%s\n' "$text"; return; fi
+    fold -s -w "$((WIDTH - indent))" <<< "$text" | sed -e 's/ *$//' -e "2,\$ s/^/$(printf '%*s' "$indent" '')/"
+}
+
+note()  { fit 0 "$*"; }
 debug() { [[ $VERBOSE -eq 1 ]] && printf '%s%s%s\n' "$DIM" "$*" "$OFF"; return 0; }
 fail()  { printf 'otaud: %s\n' "$*" >&2; exit 1; }
 
@@ -62,8 +71,8 @@ finding() {
         warning)  colour="$YELLOW" ;;
         hand)     word="by hand" ;;
     esac
-    printf '  %s%-9s%s %s\n' "$colour" "$word" "$OFF" "$2"
-    [[ -n "${3:-}" ]] && printf '            %s%s%s\n' "$DIM" "$3" "$OFF"
+    printf '  %s%-9s%s %s\n' "$colour" "$word" "$OFF" "$(fit 12 "$2")"
+    [[ -n "${3:-}" ]] && printf '            %s%s%s\n' "$DIM" "$(fit 12 "$3")" "$OFF"
     [[ -n "$LOG" ]] && printf '%s\t%s\t%s\t%s\n' "$1" "$PART" "${2//$'\t'/ }" "${3:-}" >> "$LOG"
     return 0
 }
@@ -119,7 +128,7 @@ status() { local url="$1"; shift; curl -sk -o /dev/null -w '%{http_code}' --max-
 
 # nmap with one question at a time and a pause before the next. It keeps the pause for each device alone, so one device is finished before the next.
 scan() { have nmap && nmap -n -Pn --max-hostgroup 1 --max-parallelism 1 --max-retries 1 --scan-delay 150ms "$@" 2> /dev/null; }
-udp_open() { scan -sU -p "$2" "$1" | grep -Eq '^[0-9]+/udp +open '; }
+udp_open() { grep -Eq '^[0-9]+/udp +open ' <<< "$(scan -sU -p "$2" "$1")"; }
 script_lines() { sed -n 's/^|[_ ]*//p' | grep -v ': *$' | clean 160 | head -20; }
 
 # ---------- running the modules ----------
@@ -150,6 +159,7 @@ begin() {
     : > "$LOG" || fail "cannot write to $LOG"
     local missing=() tool
     for tool in nmap curl nc openssl snmpwalk dig python3; do have "$tool" || missing+=("$tool"); done
+    have nmap || have ping || missing+=(ping)
     if [[ ${#missing[@]} -gt 0 ]]; then
         note "Not installed here, so what needs them is left out: ${missing[*]}"
     fi

@@ -1,14 +1,18 @@
 """Runs OTAUD against stand_in.sh, a device that does not exist. No test opens a connection."""
 
 import contextlib
+import fcntl
 import io
 import json
 import os
 import pathlib
+import pty
 import re
+import struct
 import subprocess
 import sys
 import tempfile
+import termios
 import unittest
 from unittest import mock
 
@@ -54,6 +58,41 @@ class Run(unittest.TestCase):
             code, text = self.otaud("-t", DEVICE, "-m", module)
             self.assertEqual(code, 0, module + text)
             self.assertIn("The report is in", text)
+
+    def on_a_terminal(self, columns, *options):
+        """What a run prints on a terminal of so many columns"""
+        ours, its = pty.openpty()
+        fcntl.ioctl(its, termios.TIOCSWINSZ, struct.pack("HHHH", 40, columns, 0, 0))
+        env = {**os.environ, "OTAUD_REPORTS": self.folder.name, "STAND_IN_CALLS": str(self.calls)}
+        run = subprocess.Popen(["bash", str(ROOT / "tests/stand_in.sh"), *options], env=env, stdin=its, stdout=its, stderr=its)
+        os.close(its)
+        text = b""
+        while True:
+            try:
+                piece = os.read(ours, 4096)
+            except OSError:
+                break
+            if not piece:
+                break
+            text += piece
+        run.wait(120)
+        os.close(ours)
+        return re.sub(r"\x1b\[\d+m", "", text.decode()).replace("\r", "").splitlines()
+
+    def test_long_lines_break_at_a_word_on_a_terminal(self):
+        lines = self.on_a_terminal(64, "-t", DEVICE, "-m", "config_audit")
+        findings = [line for line in lines if re.match(r"  (critical|warning|info|by hand| {9}) ", line)]
+        self.assertGreater(len(findings), 5)
+        self.assertLessEqual(max(map(len, findings)), 64)
+        _, whole = self.otaud("-t", DEVICE, "-m", "config_audit")
+        words = lambda text: re.sub(r"\d{8}_\d{6}", "", text).split()  # noqa: E731
+        self.assertEqual(words("\n".join(lines)), words(whole))
+
+    def test_nobody_asked_is_not_nobody_answered(self):
+        script = 'source "$1/otaud.sh"; source "$1/modules/network_scan.sh"; have() { return 1; }; open_ports() { :; }; makers() { :; }; greetings() { :; }; PART=""; run_network_scan 203.0.113.45'
+        said = subprocess.run(["bash", "-c", script, "bash", str(ROOT)], capture_output=True, text=True, timeout=30).stdout
+        self.assertIn("was not asked", said)
+        self.assertNotIn("Nothing answered", said)
 
     def test_no_port_is_tried_twice(self):
         self.otaud("-t", DEVICE)
