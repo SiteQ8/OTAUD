@@ -289,6 +289,7 @@ code,pre{font-variant-ligatures:none}
 .reach{margin-top:22px}.reach li{border-top:1px solid var(--line);padding-block:14px}.reach li:last-child{border-bottom:1px solid var(--line)}.reach code{font-size:15px;overflow-wrap:anywhere;font-weight:600}.reach p{margin-top:4px}[dir=rtl] .reach code{display:block;text-align:right}
 .halves .limits{margin-top:20px}.halves h2+p{margin-top:.55em}
 .s>h2+p{max-width:74ch}
+@media (max-width:1280px){.seven{grid-template-columns:minmax(0,1fr)}.seven>div:first-child p{max-width:74ch}}
 @media (max-width:980px){
 .byte{grid-template-columns:minmax(0,1fr);border-top:1px solid var(--line)}
 .byte li,.byte .w2{grid-column:1;display:grid;grid-template-columns:5.2em minmax(0,1fr);grid-template-rows:auto auto;gap:0 14px;padding:11px 0;border-bottom:1px solid var(--line)}
