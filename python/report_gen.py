@@ -13,18 +13,18 @@ from datetime import datetime
 LEVELS = {"critical": "Critical", "warning": "Warning", "hand": "By hand", "info": "Information"}
 
 STYLE = """
-:root { --paper: #f4f3ea; --panel: #ffffff; --ink: #1f2814; --soft: #5a634d; --line: #d9d8c6; --band: #283618; --on: #fbf8ec;
-  --critical: #a3271a; --warning: #8a5300; --hand: #2f5d62; }
+:root { --paper: #ffffff; --ink: #10161c; --soft: #47535f; --line: #d7dde3; --band: #1d2126; --on: #ffffff; --on-soft: #b1b9c1;
+  --critical: #a8241b; --warning: #80580d; --hand: #1d5aa0; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.6 system-ui, 'Segoe UI', sans-serif; }
 header { padding: 40px 24px 36px; background: var(--band); color: var(--on); }
 header > * { max-width: 1040px; margin-inline: auto; }
 h1 { margin: 0 auto; font-size: 1.875rem; line-height: 1.25; }
-header p { margin-top: 8px; margin-bottom: 0; color: #d5d6c0; text-wrap: pretty; }
+header p { margin-top: 8px; margin-bottom: 0; color: var(--on-soft); text-wrap: pretty; }
 main { max-width: 1088px; margin-inline: auto; padding: 8px 24px 64px; }
 h2 { margin: 40px 0 6px; font-size: 1.25rem; }
 table { width: 100%; border-collapse: collapse; }
-th { padding: 6px 16px 6px 0; border-bottom: 1px solid #a7a88f; color: var(--soft); font-weight: 400; text-align: left; }
+th { padding: 6px 16px 6px 0; border-bottom: 1px solid var(--soft); color: var(--soft); font-weight: 400; text-align: left; }
 td { padding: 12px 16px 12px 0; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; text-wrap: pretty; }
 th:first-child, td:first-child { width: 116px; }
 th:last-child, td:last-child { width: 42%; padding-right: 0; color: var(--soft); }

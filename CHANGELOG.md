@@ -19,7 +19,7 @@
 - The report says what to do beside each finding, and shows what a device sent as plain text. A page title with a script in it used to run in the report.
 - On a terminal the Python scripts break a long line at a word, and give the levels the colours that `otaud.sh` gives them.
 - The settings file is gone. Nothing read it.
-- New page with a sample report, an About page, a notice and a tour.
+- A new page, in English and Arabic: a Modbus request taken apart byte by byte, what an invented controller answered to each question, and a film of the run they come from. The report has the colours of the page.
 
 ## 1.0.0, March 2026
 

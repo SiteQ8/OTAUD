@@ -1,17 +1,16 @@
-<!-- logo -->
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="gui/about/logo-dark.svg">
-    <img src="gui/about/logo.svg" height="84" alt="OTAUD">
-  </picture>
-</p>
-<!-- /logo -->
+# <img src="gui/mark.svg" width="36" height="36" alt="" align="center"> OTAUD
 
-# OTAUD
+<!-- film -->
+![Ten seconds of OTAUD: one command questions an invented pump controller, and it answers with its maker, its model and the values of the process](gui/flow.gif)
+
+What a controller gives away to anyone who asks it over the network.
+
+**[How it works](https://siteq8.github.io/OTAUD/gui/)** | [بالعربية](#بالعربية)
+<!-- /film -->
 
 OTAUD checks one device of a plant from the network, and writes down what it found and what to do about it. It is a set of Bash modules and Python scripts for controllers, operator screens, SCADA servers and connected devices. It reads, and it never writes to a controller.
 
-**[See a sample report](https://siteq8.github.io/OTAUD/gui/)** of a pump station that does not exist.
+A run ends with a report. [This one](https://siteq8.github.io/OTAUD/gui/sample.html) is about a pump station that does not exist.
 
 ![The first lines of the sample report, with what was found and what to do](docs/screenshots/report.png)
 
@@ -71,18 +70,22 @@ Every port is tried once in a run, one after the other, and a web page is read o
 ## One protocol, closer
 
 ```bash
-python3 python/modbus_audit.py -t 203.0.113.45      # which units answer, and what they let anyone read
-python3 python/dnp3_check.py -t 203.0.113.45        # which outstation addresses answer a stranger
-python3 python/mqtt_audit.py -t 203.0.113.45        # whether the broker takes anyone
-python3 python/opcua_scan.py -t 203.0.113.45        # whether a server answers, and what to look at in it
-python3 python/cve_lookup.py -q siemens             # a short list of its own, or the NVD with --online
+python3 python/modbus_audit.py -t 203.0.113.45
 ```
+
+| Script | What it tells you |
+| --- | --- |
+| `modbus_audit.py` | Which units answer, and what they let anyone read |
+| `dnp3_check.py` | Which outstation addresses answer a stranger |
+| `mqtt_audit.py` | Whether the broker takes anyone |
+| `opcua_scan.py` | Whether a server answers, and what to look at in it |
+| `cve_lookup.py` | Known flaws of a maker or a model. `-q siemens` searches a short list of its own, and `--online` asks the NVD. |
 
 Add `--json` for something another program can read. `cve_lookup.py` contacts the National Vulnerability Database only with `--online`.
 
 ## What it does not do
 
-- It does not write to a device or change a setting, and it uses no exploit.
+- It does not write to a device or change a setting, and it uses no exploit. An earlier `modbus_audit.py` did write, so read the [changelog](CHANGELOG.md) if you ran it before.
 - It sees one device from one place. What is behind a serial gateway stays hidden.
 - A quiet port proves little. A firewall between you and the device gives the same answer.
 - Its CVE list is short. The scores are the ones of the National Vulnerability Database, and CISA or the vendor may give another. The versions that are affected and fixed are in the advisory of the vendor.
@@ -96,41 +99,31 @@ python3 -m unittest discover -s tests
 They run every module against a device that does not exist: small scripts in `tests/stand_in/` answer in its place, and no test opens a connection. `tests/sample.sh` writes the sample report the same way.
 
 <!-- about -->
-## The author and the book
+## In my textbook
 
-<a href="https://cyberingulf.3li.info/"><img src="gui/about/books-en.webp" width="360" align="right" alt="The two books standing side by side, the English textbook in front and the Arabic reference behind it"></a>
+<a href="https://cyberingulf.3li.info/"><img src="gui/about/books-en.webp" width="280" align="right" alt="The two books standing side by side, the English textbook in front and the Arabic reference behind it"></a>
 
-OTAUD is by [Ali AlEnezi](https://3li.info), a senior security architect in Kuwait who leads security architecture at one of the largest financial institutions in the country and chairs cybersecurity risk committees in the financial sector in Kuwait and the Arabian Gulf.
+The chapter on operational technology of my textbook, [Cybersecurity in the Gulf](https://cyberingulf.3li.info/), has a full report on an invented pump station, made with this tool, and the one on offensive security has the table of what each check sends. When a standard changes, I rewrite its questions here first.
 
-Its information is used to update his textbook, [Cybersecurity in the Gulf](https://cyberingulf.3li.info/). The questions are rewritten with every new edition of IEC 62443 and the other standards the tool asks about, and they point to the clauses whose explanation in the book has to change. It adds:
-
-- 38 questions an operator can answer, from IEC 62443, NIST SP 800-82, NERC CIP and ISO 27001 (chapter 4, Laws, Regulations, and Standards)
-- A full report on an invented pump station: what was found, how serious it is and what to do about it (chapter 14, Critical Infrastructure and Operational Technology)
-- What each check sends to the device, so that whoever permits it knows what they are permitting (chapter 20, Offensive Security and Assurance)
-
-The [About page](https://siteq8.github.io/OTAUD/gui/about/) shows where each of these lands in the book.
+OTAUD is the work of [Ali AlEnezi](https://3li.info), a senior security architect in Kuwait. [My other tools](https://github.3li.info/)
 
 <br clear="both">
 
 <div dir="rtl">
 
-## عن الأداة والكتاب
+## بالعربية
 
-<a href="https://gulfcyber.3li.info/"><img src="gui/about/books-ar.webp" width="360" align="left" alt="الكتابان واقفان جنبا إلى جنب، المرجع العربي في الأمام والكتاب الإنجليزي خلفه"></a>
+<!-- film-ar -->
+ماذا تكشف وحدة التحكم لمن يسألها من الشبكة؟
 
-أداة من سطر الأوامر تفحص جهازا واحدا في المصنع عبر الشبكة، فتبين ما يجيب من الخدمات الصناعية وما بقي من الخدمات القديمة وما العمل في كل منها، وهي لمن يؤمن المصنع ومعه إذن بفحصه.
+**[شرحها](https://siteq8.github.io/OTAUD/gui/ar/)**
+<!-- /film-ar -->
 
-الأداة من إعداد [علي العنزي](https://3li.info)، وهو مهندس وقيادي في أمن المعلومات يقود هندسة الأمن في إحدى كبرى المؤسسات المالية في الكويت، ويرأس لجانا لمخاطر الأمن السيبراني في القطاع المالي في الكويت والخليج العربي.
+<a href="https://gulfcyber.3li.info/"><img src="gui/about/books-ar.webp" width="280" align="left" alt="الكتابان واقفان جنبا إلى جنب، المرجع العربي في الأمام والكتاب الإنجليزي خلفه"></a>
 
-تستخدم معلومات الأداة في تحديث كتابه [«المرجع الخليجي الشامل في الأمن السيبراني»](https://gulfcyber.3li.info/).
+في فصل أمن الأنظمة الصناعية من كتابي [«المرجع الخليجي الشامل في الأمن السيبراني»](https://gulfcyber.3li.info/) تقرير كامل عن محطة ضخ مختلقة فحصت بهذه الأداة، ومعه جدول ما يرسله كل فحص، وإذا تغير معيار أعدت صياغة أسئلته هنا أولا.
 
-تعاد صياغة الأسئلة مع كل طبعة جديدة من IEC 62443 وغيره من المعايير التي تسأل عنها الأداة، فتدل على البنود التي يحتاج شرحها في الكتاب إلى تعديل.
-
-- 38 سؤالا يجيب عنها مشغل المصنع نفسه، من IEC 62443 وNIST SP 800-82 وNERC CIP وISO 27001 (الفصل 4، الحوكمة والسياسات والأطر والامتثال)
-- تقرير فحص كامل لمحطة ضخ متخيلة، فيه ما وجد ودرجة خطورته وما العمل (الفصل 12، أمن الأنظمة الصناعية وإنترنت الأشياء)
-- ما يرسله كل فحص إلى الجهاز، ليعرف من يأذن بالفحص ما الذي يأذن به (الفصل 12، أمن الأنظمة الصناعية وإنترنت الأشياء)
-
-في [صفحة عن الأداة](https://siteq8.github.io/OTAUD/gui/about/ar/) موضع كل إضافة من فصول الكتاب.
+&rlm;OTAUD من عمل [علي العنزي](https://3li.info)، وهو مهندس وقيادي في أمن المعلومات في الكويت، و[هذه بقية أدواتي](https://github.3li.info/ar/).
 
 <br clear="both">
 

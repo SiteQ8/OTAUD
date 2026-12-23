@@ -1,251 +1,46 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
+<!-- head -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OTAUD</title>
-<meta name="description" content="Checks one device of a plant from the network, and writes down what it found and what to do about it. It reads, and never writes to a controller.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>OTAUD | What a controller tells anyone who asks</title>
+<meta name="description" content="What a controller gives away to anyone who asks it over the network.">
 <meta name="author" content="Ali AlEnezi">
 <link rel="canonical" href="https://siteq8.github.io/OTAUD/gui/">
+<link rel="alternate" hreflang="ar" href="https://siteq8.github.io/OTAUD/gui/ar/">
+<link rel="alternate" hreflang="en" href="https://siteq8.github.io/OTAUD/gui/">
 <meta property="og:type" content="website">
-<meta property="og:title" content="OTAUD: see what answers in your plant">
-<meta property="og:description" content="Checks one device of a plant from the network, and writes down what it found and what to do about it. It reads, and never writes to a controller.">
+<meta property="og:title" content="OTAUD | What a controller tells anyone who asks">
+<meta property="og:description" content="What a controller gives away to anyone who asks it over the network.">
 <meta property="og:url" content="https://siteq8.github.io/OTAUD/gui/">
-<link rel="icon" type="image/svg+xml" href="about/mark.svg">
-<style>
-@font-face { font-family: 'Alexandria'; font-weight: 400; font-display: swap; src: url('about/fonts/alexandria-latin-400.woff2') format('woff2'); }
-@font-face { font-family: 'Alexandria'; font-weight: 600; font-display: swap; src: url('about/fonts/alexandria-latin-600.woff2') format('woff2'); }
-:root {
-  --olive: #283618;
-  --deep: #1b2610;
-  --on-olive: #fbf8ec;
-  --dim: #c6cbb0;
-  --sand: #e9c46a;
-  --paper: #f1f0e4;
-  --sheet: #fdfcf6;
-  --line: #d8d7c4;
-  --edge: #9a9c83;
-  --ink: #1f2814;
-  --soft: #596049;
-  --critical: #a3271a;
-  --warning: #835000;
-  --hand: #2f5d62;
-  --sans: 'Alexandria', system-ui, sans-serif;
-  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace;
-  --margin: clamp(16px, 4vw, 40px);
-}
-* { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-html, body { overflow-x: clip; }
-body { margin: 0; background: var(--paper); color: var(--ink); font: 400 1rem/1.65 var(--sans); }
-h1, h2, h3, p, ul, pre { margin: 0; }
-ul { padding: 0; list-style: none; }
-h1, h2, h3 { font-weight: 600; text-wrap: balance; }
-p, li, td { text-wrap: pretty; }
-a { color: var(--ink); text-decoration-thickness: 1px; text-underline-offset: .28em; }
-button { font: inherit; }
-code { font-family: var(--mono); font-size: .9375em; white-space: nowrap; }
-:focus-visible { outline: 3px solid var(--olive); outline-offset: 2px; }
-.top :focus-visible, .run :focus-visible { outline-color: var(--sand); }
-.wrap { width: min(1160px, 100% - 2 * var(--margin)); margin-inline: auto; }
-.skip { position: absolute; left: 12px; top: -80px; z-index: 2; padding: 10px 16px; background: var(--sand); color: var(--ink); }
-.skip:focus { top: 12px; }
-
-.top { background: var(--olive); color: var(--on-olive); }
-.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 28px; min-height: 76px; padding-block: 10px; }
-.brand { display: inline-flex; align-items: center; gap: 12px; color: inherit; font-weight: 600; font-size: 1.1875rem; text-decoration: none; }
-.brand img { display: block; width: 44px; height: 44px; }
-.links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 24px; }
-.links a, .links button { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--dim); font-size: .9375rem; text-decoration: none; cursor: pointer; }
-.links a:hover, .links button:hover { color: var(--on-olive); text-decoration: underline; }
-.intro { max-width: 1160px; padding-block: 44px 132px; }
-h1 { font-size: clamp(2rem, 1.35rem + 2.6vw, 3.25rem); line-height: 1.16; letter-spacing: -.018em; }
-.intro p { max-width: 58ch; margin-top: 18px; color: var(--dim); font-size: 1.125rem; line-height: 1.7; }
-
-.sheet { margin-top: -88px; padding: 30px 36px 32px; background: var(--sheet); border: 1px solid var(--line); border-radius: 6px; }
-.sheet h2 { font-size: 1.3125rem; line-height: 1.4; }
-.sheet h2 + p { margin-top: 4px; color: var(--soft); }
-table { width: 100%; border-collapse: collapse; }
-th { padding: 0 24px 10px 0; border-bottom: 1px solid var(--edge); color: var(--soft); font-weight: 400; font-size: .9375rem; text-align: left; vertical-align: bottom; }
-td { padding: 14px 24px 14px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
-th:last-child, td:last-child { padding-right: 0; }
-.found { margin-top: 20px; }
-.found td:first-child { width: 112px; font-weight: 600; }
-.found td:last-child { width: 40%; color: var(--soft); }
-.critical { color: var(--critical); }
-.warning { color: var(--warning); }
-.hand { color: var(--hand); }
-.more { margin-top: 20px; }
-
-.part { padding-top: 80px; }
-.part h2 { font-size: clamp(1.375rem, 1.2rem + .7vw, 1.8125rem); line-height: 1.35; }
-.lead { max-width: 66ch; margin-top: 12px; color: var(--soft); font-size: 1.0625rem; line-height: 1.75; }
-.looks { margin-top: 24px; }
-.looks + .lead { margin-top: 24px; }
-.looks td:first-child { width: 176px; white-space: nowrap; }
-.looks td:nth-child(2) { width: 40%; }
-.looks td:last-child { color: var(--soft); }
-
-.run { margin-top: 88px; padding-block: 64px 68px; background: var(--olive); color: var(--on-olive); }
-.run .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); gap: 32px 64px; align-items: center; }
-.run h2 { font-size: clamp(1.375rem, 1.2rem + .7vw, 1.8125rem); line-height: 1.35; }
-.run li { padding-block: 14px; border-bottom: 1px solid #4c5b38; color: var(--on-olive); }
-.run ul { margin-top: 10px; }
-pre { padding: 20px 24px; border-radius: 6px; background: var(--deep); color: var(--on-olive); font: 400 .9375rem/1.8 var(--mono); overflow-x: auto; }
-pre i { color: #a9b18d; font-style: normal; }
-
-.plain { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 64px; margin-top: 20px; }
-.plain li { padding-block: 16px; border-top: 1px solid var(--line); }
-.foot { margin-top: 96px; border-top: 1px solid var(--line); }
-.foot .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 40px; padding-block: 28px 44px; color: var(--soft); font-size: .9375rem; }
-
-@media (max-width: 860px) {
-  .run .wrap, .plain { grid-template-columns: minmax(0, 1fr); }
-  .intro { padding-block: 24px 112px; }
-  .sheet { padding: 22px 18px 24px; }
-  .part { padding-top: 60px; }
-  .run { margin-top: 64px; padding-block: 48px 52px; }
-  thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  table, tbody { display: block; }
-  tr { display: grid; gap: 4px; padding-block: 16px; border-bottom: 1px solid var(--line); }
-  td { width: auto !important; padding: 0; border: 0; }
-}
-</style>
-<meta property="og:image" content="https://siteq8.github.io/OTAUD/gui/about/share.jpg">
+<meta property="og:image" content="https://siteq8.github.io/OTAUD/gui/share-en.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="about/guide.css">
+<meta name="theme-color" content="#1d2126">
+<link rel="icon" type="image/svg+xml" href="mark.svg">
+<link rel="stylesheet" href="page.css">
+<script src="film.js" defer></script>
+<script src="copy.js" defer></script>
+<!-- /head -->
 </head>
-<body>
-<a class="skip" href="#main">Skip to the content</a>
-<div class="top">
-  <header class="wrap bar">
-    <a class="brand" href="./"><img src="about/mark.svg" width="44" height="44" alt="">OTAUD</a>
-    <nav class="links" aria-label="Main">
-      <a href="#looks">Checks</a>
-      <a href="#run">Run it</a>
-      <a class="sq-l" href="about/"><span data-l="ar" lang="ar">عن الأداة</span><span data-l="en" lang="en">About</span></a>
-      <a href="https://github.com/SiteQ8/OTAUD">GitHub</a>
-      <button type="button" class="sq-l" data-tour><span data-l="ar" lang="ar">جولة</span><span data-l="en" lang="en">Tour</span></button>
-    </nav>
-  </header>
-  <div class="wrap intro">
-    <h1>See what answers in your plant</h1>
-    <p>OTAUD checks one device of a plant from the network, and writes down what it found and what to do about it. It reads, and it never writes to a controller.</p>
-  </div>
-</div>
-
-<main id="main">
-  <section class="wrap sheet" id="sample">
-    <h2>What OTAUD found at 203.0.113.45</h2>
-    <p>A pump station that does not exist. A few small scripts answered in its place.</p>
-    <table class="found">
-      <thead><tr><th scope="col">Level</th><th scope="col">Found</th><th scope="col">What to do</th></tr></thead>
-      <tbody>
-        <tr><td class="critical">Critical</td><td>Modbus answers on port 502. It never asks who is calling, so whoever reaches it can read and write.</td><td>Let only the SCADA servers reach port 502, and raise an alarm for a write from anywhere else.</td></tr>
-        <tr><td class="critical">Critical</td><td>VNC answers on port 5900. Whoever connects may see the screen and operate it.</td><td>Turn it off, or let it in only through the jump host.</td></tr>
-        <tr><td class="critical">Critical</td><td>SNMP answers to the community name public: Pump controller, firmware 2.1.0</td><td>Use version 3 with authPriv, turn versions 1 and 2c off, and let only the monitoring server ask.</td></tr>
-        <tr><td class="warning">Warning</td><td>This is an old Apache: Apache/2.2.15</td><td>Ask the vendor of the device for an update, and look the device up with python/cve_lookup.py.</td></tr>
-        <tr><td class="hand">By hand</td><td>SR 2.1 Authorization enforcement</td><td>Can an operator change a program, or only an engineer?</td></tr>
-      </tbody>
-    </table>
-    <p class="more"><a href="sample.html">Read the whole report</a></p>
-  </section>
-
-  <section class="wrap part" id="looks">
-    <h2>What it looks at, and what it sends</h2>
-    <p class="lead">Whoever permits a check should know what goes to the device. Every port is tried once in a run, one after the other, and a web page is read once.</p>
-    <table class="looks">
-      <thead><tr><th scope="col">Module</th><th scope="col">Looks at</th><th scope="col">Sends</th></tr></thead>
-      <tbody>
-        <tr><td><code>network_scan</code></td><td>Which devices answer, on which ports, and who made them</td><td>A ping, then a connection to each of 47 ports</td></tr>
-        <tr><td><code>protocol_audit</code></td><td>Modbus, DNP3, S7, EtherNet/IP, OPC UA, MQTT, FINS, HART-IP, BACnet and CoAP</td><td>A connection to 9 ports and 2 UDP questions. Five of the protocols are then asked for their nameplate.</td></tr>
-        <tr><td><code>config_audit</code></td><td>Web pages, SNMP, Telnet, SSH, FTP, time, DNS and TLS</td><td>Page requests, 7 SNMP names, an anonymous FTP login and TLS handshakes</td></tr>
-        <tr><td><code>plc_check</code></td><td>Controllers, operator screens and serial gateways</td><td>A connection to 22 ports, and page requests</td></tr>
-        <tr><td><code>scada_audit</code></td><td>SCADA servers, databases, historians and remote access</td><td>A connection to the ports they use, and page requests</td></tr>
-        <tr><td><code>iot_scan</code></td><td>Cameras, printers, hubs and message brokers</td><td>A connection to the ports they use, and page requests</td></tr>
-        <tr><td><code>firmware_check</code></td><td>Versions that are given away, old ones, and debug ports</td><td>Page requests, 1 SNMP question, 2 UDP questions and a connection to 8 debug ports</td></tr>
-        <tr><td><code>compliance</code></td><td>Six measurements, and 38 questions from IEC 62443, NIST SP 800-82, NERC CIP and ISO 27001</td><td>1 SNMP question. In a full run it takes the rest from the checks before it.</td></tr>
-      </tbody>
-    </table>
-    <p class="lead">Four Python scripts look closer at Modbus, DNP3, MQTT and OPC UA, and a fifth looks up a CVE.</p>
-  </section>
-
-  <section class="run" id="run">
-    <div class="wrap">
-      <div>
-        <h2>Before you run it</h2>
-        <ul>
-          <li>Have the permission in writing, with the addresses in it.</li>
-          <li>Tell the control room the hour. A gentle check can stop an old controller.</li>
-          <li>Try it on a spare of the same model, or while the plant is stopped.</li>
-          <li>Start with <code>-n</code>. It says what would run and sends nothing.</li>
-        </ul>
-      </div>
-<pre tabindex="0">git clone https://github.com/SiteQ8/OTAUD.git
-cd OTAUD
-
-<i># what would run, without sending anything</i>
-./otaud.sh -t 203.0.113.45 -n
-
-<i># list the devices of a network</i>
-./otaud.sh -t 203.0.113.0/24 -m network_scan
-
-<i># every module, on one device</i>
-./otaud.sh -t 203.0.113.45
-
-<i># one protocol, closer</i>
-python3 python/modbus_audit.py -t 203.0.113.45</pre>
-    </div>
-  </section>
-
-  <section class="wrap part" id="limits">
-    <h2>What it does not do</h2>
-    <ul class="plain">
-      <li>It does not write to a device or change a setting, and it uses no exploit.</li>
-      <li>It does not try passwords unless you add <code>--passwords</code>, because that can lock an account.</li>
-      <li>It sees one device from one place. What is behind a serial gateway stays hidden.</li>
-      <li>It does not prove that a plant complies with a standard. It measures a little and asks the rest.</li>
-    </ul>
-  </section>
+<body class="f-exchange">
+<a class="skip" href="#bytes">Skip to the request, byte by byte</a>
+<header class="bar"><div class="wrap"><a class="who" href="https://github.3li.info/"><span class="by">Tools by&nbsp;</span>Ali AlEnezi</a><nav><a class="code" href="https://github.com/SiteQ8/OTAUD">Code</a><a href="ar/" lang="ar" hreflang="ar">العربية</a></nav></div></header>
+<main>
+  <div class="hero wrap"><h1 dir="ltr">OTAUD</h1><p class="ask">A command-line tool for people who secure a plant. It checks one device from the network, and writes down what the device gives away to anyone who asks, and what to do about it.</p>
+    <figure class="film"><video src="flow.mp4" poster="flow.jpg" data-phone="flow-phone" width="1888" height="710" loop muted playsinline preload="metadata" aria-label="Ten seconds of OTAUD: one command questions an invented pump controller, and it answers with its maker, its model and the values of the process"></video><button type="button" hidden></button><figcaption>An invented pump controller on the same machine. One command puts 28 questions to it, and not one of them writes.</figcaption></figure></div>
+  <section class="s wrap" id="bytes"><h2>Eleven bytes, and none of them says who is asking</h2><p>This is how the tool asks a controller who it is, over Modbus. Whoever reaches port 502 can send the same bytes. The request has no field for the name of the caller, and none for a password.</p><ol class="byte"><li class="w2"><span class="ix" aria-hidden="true"><i>0</i><i>1</i></span><code><i class="b">00</i> <i class="b">18</i></code><u aria-hidden="true"></u><b>Transaction</b><span class="what">the number of this question, 24</span></li><li class="w2"><span class="ix" aria-hidden="true"><i>2</i><i>3</i></span><code><i class="b">00</i> <i class="b">00</i></code><u aria-hidden="true"></u><b>Protocol</b><span class="what">always zero in Modbus</span></li><li class="w2"><span class="ix" aria-hidden="true"><i>4</i><i>5</i></span><code><i class="b">00</i> <i class="b">05</i></code><u aria-hidden="true"></u><b>Length</b><span class="what">five more bytes</span></li><li><span class="ix" aria-hidden="true"><i>6</i></span><code><i class="b">01</i></code><u aria-hidden="true"></u><b>Unit</b><span class="what">to unit 1</span></li><li class="key"><span class="ix" aria-hidden="true"><i>7</i></span><code><i class="b">2B</i></code><u aria-hidden="true"></u><b>Function</b><span class="what">43, about the device</span></li><li><span class="ix" aria-hidden="true"><i>8</i></span><code><i class="b">0E</i></code><u aria-hidden="true"></u><b>Type</b><span class="what">14, who it is</span></li><li><span class="ix" aria-hidden="true"><i>9</i></span><code><i class="b">01</i></code><u aria-hidden="true"></u><b>Level</b><span class="what">the basic fields</span></li><li><span class="ix" aria-hidden="true"><i>10</i></span><code><i class="b">00</i></code><u aria-hidden="true"></u><b>Object</b><span class="what">from the first</span></li></ol>
+    <div class="seven"><div><h2>One byte tells reading from writing</h2><p>Byte 7 decides what the device does. Eight of its values read, and the tool asks with all of them. Four write, and it never sends them. The device cannot tell a stranger from a SCADA server, so the rule belongs in the firewall in front of it.</p></div><div class="codes"><h3>Read</h3><p><b>01</b>coils</p><p><b>02</b>discrete inputs</p><p><b>03</b>holding registers</p><p><b>04</b>input registers</p><p><b>07</b>exception status</p><p><b>08</b>an echo</p><p><b>11</b>server ID</p><p><b>2B</b>device identity</p><h3 class="wr">Write</h3><p class="wr"><b>05</b>one coil</p><p class="wr"><b>06</b>one register</p><p class="wr"><b>0F</b>several coils</p><p class="wr"><b>10</b>several registers</p></div></div></section>
+  <section class="s wrap"><h2>28 questions, and what the controller answered</h2><p>These are the bytes of the run in the film, without their header. The first one is the function.</p><ol class="rounds"><li><div><h3>Which units are there?</h3><p class="many">15 questions</p><code class=sent dir="ltr">03 00 00 00 01</code></div><div class="got"><ol class="units"><li>0</li><li class=on>1</li><li>2</li><li>3</li><li>4</li><li>5</li><li>6</li><li>7</li><li>8</li><li>9</li><li>10</li><li>100</li><li>200</li><li>247</li><li>255</li></ol><p>Only unit 1 answers. A number that answers and has no job in the plant should be turned off.</p></div></li><li><div><h3>What may a stranger read?</h3><p class="many">8 questions</p></div><div class="got"><div class="scroll"><table class="tab stack pdu"><thead><tr><th scope="col">Function</th><th scope="col">Reads</th><th scope="col">Question</th><th scope="col">Answer</th></tr></thead><tbody><tr><th scope="row"><code dir="ltr">01</code></th><td data-h="Reads">coils</td><td data-h="Question"><code dir="ltr">01 00 00 00 01</code></td><td data-h="Answer"><code dir="ltr">01 01 01</code></td></tr><tr><th scope="row"><code dir="ltr">02</code></th><td data-h="Reads">discrete inputs</td><td data-h="Question"><code dir="ltr">02 00 00 00 01</code></td><td data-h="Answer"><code dir="ltr">02 01 01</code></td></tr><tr><th scope="row"><code dir="ltr">03</code></th><td data-h="Reads">holding registers</td><td data-h="Question"><code dir="ltr">03 00 00 00 01</code></td><td data-h="Answer"><code dir="ltr">03 02 01 9C</code></td></tr><tr><th scope="row"><code dir="ltr">04</code></th><td data-h="Reads">input registers</td><td data-h="Question"><code dir="ltr">04 00 00 00 01</code></td><td data-h="Answer"><code dir="ltr">04 02 01 9C</code></td></tr><tr><th scope="row"><code dir="ltr">07</code></th><td data-h="Reads">exception status</td><td data-h="Question"><code dir="ltr">07</code></td><td data-h="Answer"><code dir="ltr">07 00</code></td></tr><tr><th scope="row"><code dir="ltr">08</code></th><td data-h="Reads">an echo</td><td data-h="Question"><code dir="ltr">08 00 00 00 00</code></td><td data-h="Answer"><code dir="ltr">08 00 00 00 00</code></td></tr><tr><th scope="row"><code dir="ltr">11</code></th><td data-h="Reads">server ID</td><td data-h="Question"><code dir="ltr">11</code></td><td data-h="Answer"><code dir="ltr">11 0C 01 50 55 4D 50 2D 43 54 4C 2D 32 FF</code></td></tr><tr><th scope="row"><code dir="ltr">2B</code></th><td data-h="Reads">device identity</td><td data-h="Question"><code dir="ltr">2B 0E 01 00</code></td><td data-h="Answer"><code dir="ltr">2B 0E 01 01 00 00 03 00 0D …</code></td></tr></tbody></table></div><p>All eight were answered. A refusal would begin with 80 or more, as 83 does in the last question.</p></div></li><li><div><h3>Who are you?</h3><p class="many">1 question</p><code class=sent dir="ltr">2B 0E 01 00</code></div><div class="got"><div class="scroll"><table class="tab stack obj"><thead><tr><th scope="col">Object</th><th scope="col">Length</th><th scope="col">Bytes</th><th scope="col">Text</th></tr></thead><tbody><tr><th scope="row"><code dir="ltr">00</code></th><td data-h="Length"><code dir="ltr">0D</code></td><td data-h="Bytes"><code dir="ltr">41 63 6D 65 20 43 6F 6E 74 72 6F 6C 73</code></td><td data-h="Text"><bdi dir="ltr">Acme Controls</bdi></td></tr><tr><th scope="row"><code dir="ltr">01</code></th><td data-h="Length"><code dir="ltr">0A</code></td><td data-h="Bytes"><code dir="ltr">50 55 4D 50 2D 43 54 4C 2D 32</code></td><td data-h="Text"><bdi dir="ltr">PUMP-CTL-2</bdi></td></tr><tr><th scope="row"><code dir="ltr">02</code></th><td data-h="Length"><code dir="ltr">06</code></td><td data-h="Bytes"><code dir="ltr">56 32 2E 31 2E 30</code></td><td data-h="Text"><bdi dir="ltr">V2.1.0</bdi></td></tr></tbody></table></div><p>Maker, model and version. With these three, anyone can look up the flaws that were published for them.</p></div></li><li><div><h3>What are you doing now?</h3><p class="many">4 questions</p><code class=sent dir="ltr">03 00 00 00 0A</code></div><div class="got"><div class="regs"><p><small>0</small>412</p><p><small>1</small>380</p><p><small>2</small>1450</p><p><small>3</small>400</p><p><small>4</small>1</p><p><small>5</small>0</p><p><small>6</small>0</p><p><small>7</small>8213</p><p><small>8</small>65</p><p><small>9</small>0</p></div><p class="no83">Reading from 100, from 1000 and from 4000 was refused with <code dir="ltr">83 02</code></p><p>Numbers without names. Whoever watches them for an hour can tell the level of the tank from the speed of the pump.</p></div></li></ol></section>
+  <section class="s wrap rep"><h2>What the report says</h2><p>Four lines from the full check of an invented pump station. <a href="sample.html">Read the whole report</a>.</p><div class="scroll"><table class="tab stack"><thead><tr><th scope="col">Level</th><th scope="col">Found</th><th scope="col">What to do</th></tr></thead><tbody><tr><th scope="row"><span class="bad">Critical</span></th><td data-h="Found">Modbus answers on port 502. It never asks who is calling, so whoever reaches it can read and write.</td><td data-h="What to do">Let only the SCADA servers reach port 502, and raise an alarm for a write from anywhere else.</td></tr><tr><th scope="row"><span class="bad">Critical</span></th><td data-h="Found">Telnet answers on port 23. Its passwords cross the network as plain text.</td><td data-h="What to do">Turn it off and use SSH.</td></tr><tr><th scope="row"><span class="warn">Warning</span></th><td data-h="Found">SSH on port 22 is an old version: SSH-2.0-OpenSSH_6.2</td><td data-h="What to do">Ask the vendor of the device for an update.</td></tr><tr><th scope="row"><span class="soft">By hand</span></th><td data-h="Found">SR 2.1 Authorization enforcement</td><td data-h="What to do">Can an operator change a program, or only an engineer?</td></tr></tbody></table></div></section>
+  <section class="s wrap two"><h2>What reaches the device</h2><div><p>Before you send anything, get the permission in writing, agree the hour with the control room, and try it on a spare of the same model.</p><div class="cmd has" data-done="Copied"><pre tabindex="0">git clone https://github.com/<wbr>SiteQ8/<wbr>OTAUD.git
+cd OTAUD</pre><button type="button" hidden>Copy</button></div><ol class="reach"><li><code dir="ltr">./otaud.sh -t 203.0.113.45 -n</code><p>Nothing. It only says what would run.</p></li><li><code dir="ltr">./otaud.sh -t 203.0.113.45</code><p>One connection to each port, one after the other, for two seconds at most. Then page requests, seven SNMP names and one anonymous FTP login.</p></li><li><code dir="ltr">python3 python/modbus_audit.py -t 203.0.113.45</code><p>The 28 questions on this page.</p></li></ol><p class="soft xb0043e">It needs Bash 4 and Python 3.8, and says which other programs are missing.</p></div></section>
+  <div class="s wrap halves"><section><h2>What it does not do</h2><ul class="limits"><li>Promise that a question is harmless. A single connection can stop an old controller.</li><li>See past a firewall or a serial gateway. A silent port does not mean that the device is safe.</li><li>Say that a plant complies. It measures six things, and leaves 38 questions from four standards to the people who run it.</li><li>Write. An earlier <kbd>modbus_audit.py</kbd> did, so read the <a href="https://github.com/SiteQ8/OTAUD/blob/main/CHANGELOG.md">changelog</a> if you ran it before.</li></ul></section><section><h2>In the book</h2><p>The chapter on operational technology of my textbook, <a href="https://cyberingulf.3li.info/">Cybersecurity in the Gulf</a>, has a full report on an invented pump station, made with this tool, and the one on offensive security has the table of what each check sends. When a standard changes, I rewrite its questions here first.</p></section></div>
 </main>
-
-<footer class="foot">
-  <div class="wrap">
-    <p>OTAUD is by Ali AlEnezi, under the MIT licence.</p>
-    <p><a href="https://github.com/SiteQ8/OTAUD#readme">Code on GitHub</a></p>
-  </div>
-</footer>
-<!-- guide -->
-<dialog class="sq sq-notice" id="sq-notice" aria-labelledby="sq-nh" aria-describedby="sq-np">
-  <div class="sq-in">
-    <img src="about/mark.svg" width="52" height="52" alt="">
-    <h2 id="sq-nh"><span data-l="ar" lang="ar" dir="rtl">تنويه</span><span data-l="en" lang="en" dir="ltr">Disclaimer</span></h2>
-    <p id="sq-np"><span data-l="ar" lang="ar" dir="rtl">أداة OTAUD عمل مستقل لعلي العنزي ولا تمثل أي مصنع أو مورد، والتقرير المعروض لمحطة ضخ متخيلة، أما الأداة فتفتح اتصالات حقيقية قد توقف وحدة تحكم قديمة، فلا تستخدمها إلا على أنظمة تملكها أو معك إذن مكتوب بفحصها، وبعد أن توافق غرفة التحكم.</span><span data-l="en" lang="en" dir="ltr">OTAUD is independent work by Ali AlEnezi and represents no plant or vendor. The report shown here is of an invented pump station. The tool opens real connections, and an old controller can stop because of them. Use it only on systems you own or have written permission to test, and after the control room has agreed.</span></p>
-    <div class="sq-go">
-      <button type="button" class="sq-btn" data-enter autofocus><span data-l="ar" lang="ar" dir="rtl">ابدأ الاستخدام</span><span data-l="en" lang="en" dir="ltr">Continue</span></button>
-      <button type="button" class="sq-text" data-tour><span data-l="ar" lang="ar" dir="rtl">جولة في الأداة</span><span data-l="en" lang="en" dir="ltr">Take the tour</span></button>
-      <button type="button" class="sq-text" data-sq-lang><span data-l="ar" lang="ar" dir="rtl">English</span><span data-l="en" lang="en" dir="ltr">العربية</span></button>
-    </div>
-  </div>
-</dialog>
-<dialog class="sq sq-tour" id="sq-tour" aria-label="جولة في الأداة | A tour of the tool">
-  <div class="sq-ring" aria-hidden="true"></div>
-  <div class="sq-card">
-    <p class="sq-n"></p>
-    <div aria-live="polite">
-      <div class="sq-step" data-at="#sample" hidden><h2><span data-l="ar" lang="ar" dir="rtl">نتيجة فحص</span><span data-l="en" lang="en" dir="ltr">What a check brings back</span></h2><p><span data-l="ar" lang="ar" dir="rtl">خمسة أسطر من تقرير محطة ضخ متخيلة، وتحتها رابط التقرير كاملا.</span><span data-l="en" lang="en" dir="ltr">Five lines from the report of an invented pump station. The whole report is behind the link below them.</span></p></div>
-      <div class="sq-step" data-at="#looks" hidden><h2><span data-l="ar" lang="ar" dir="rtl">ما ينظر فيه وما يرسله</span><span data-l="en" lang="en" dir="ltr">What it looks at and what it sends</span></h2><p><span data-l="ar" lang="ar" dir="rtl">في الجدول ما ينظر فيه كل جزء من الأداة وما يرسله إلى الجهاز، وهذا ما يحتاج إليه من يأذن بالفحص.</span><span data-l="en" lang="en" dir="ltr">For each module, what it looks at in the device and what it sends to it. Show this to whoever gives the permission.</span></p></div>
-      <div class="sq-step" data-at="#run" hidden><h2><span data-l="ar" lang="ar" dir="rtl">قبل أن تشغله</span><span data-l="en" lang="en" dir="ltr">Before you run it</span></h2><p><span data-l="ar" lang="ar" dir="rtl">أربعة أمور تسبق الفحص، وبجانبها الأوامر، وأولها يقول ما سيجري ولا يرسل شيئا.</span><span data-l="en" lang="en" dir="ltr">Four things come before a check, with the commands beside them. The first command says what would run and sends nothing.</span></p></div>
-      <div class="sq-step" data-at="#limits" hidden><h2><span data-l="ar" lang="ar" dir="rtl">ما لا يفعله</span><span data-l="en" lang="en" dir="ltr">What it does not do</span></h2><p><span data-l="ar" lang="ar" dir="rtl">حدود الأداة، فاقرأها قبل أن تعتمد على نتيجتها.</span><span data-l="en" lang="en" dir="ltr">The limits of the tool. Read them before you rely on a result.</span></p></div>
-    </div>
-    <div class="sq-go">
-      <button type="button" class="sq-btn" data-next><span class="more"><span data-l="ar" lang="ar" dir="rtl">التالي</span><span data-l="en" lang="en" dir="ltr">Next</span></span><span class="last"><span data-l="ar" lang="ar" dir="rtl">إنهاء</span><span data-l="en" lang="en" dir="ltr">Done</span></span></button>
-      <button type="button" class="sq-text" data-back><span data-l="ar" lang="ar" dir="rtl">السابق</span><span data-l="en" lang="en" dir="ltr">Back</span></button>
-      <button type="button" class="sq-text" data-end><span data-l="ar" lang="ar" dir="rtl">إنهاء الجولة</span><span data-l="en" lang="en" dir="ltr">End the tour</span></button>
-    </div>
-  </div>
-</dialog>
-<script src="about/guide.js" data-key="otaud-notice" defer></script>
-<!-- /guide -->
+<footer class="foot"><div class="wrap"><div><p>OTAUD is the work of <a href="https://3li.info">Ali AlEnezi</a>, a senior security architect in Kuwait. It represents no plant and no vendor.</p><p>Use it only on systems that you own or have written permission to test.</p></div><ul><li><a href="https://github.com/SiteQ8/OTAUD">Code on GitHub</a></li><li><a href="https://github.3li.info/">My other tools</a></li></ul></div></footer>
+<!-- notice -->
+<dialog class="note" id="note" aria-labelledby="note-h"><h2 id="note-h">Disclaimer</h2><p>OTAUD is independent work by Ali AlEnezi and represents no plant or vendor. The report shown here is of an invented pump station. The tool opens real connections, and an old controller can stop because of them. Use it only on systems you own or have written permission to test, and after the control room has agreed.</p><button type="button" autofocus>Continue</button></dialog>
+<!-- /notice -->
 </body>
 </html>
